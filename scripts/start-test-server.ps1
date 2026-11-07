@@ -54,6 +54,8 @@ if (-not $env:MINECRAFT_BRIDGE_TOKEN) {
     Write-Warning 'MINECRAFT_BRIDGE_TOKEN is unset; Minecraft can start, but the MCP bridge will remain disabled.'
 }
 
+& (Join-Path $PSScriptRoot 'update-test-server-mod.ps1')
+
 Push-Location -LiteralPath $serverRoot
 try {
     & $javaExe '@user_jvm_args.txt' '@libraries\net\neoforged\neoforge\21.1.215\win_args.txt' '--nogui'

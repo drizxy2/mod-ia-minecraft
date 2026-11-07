@@ -29,11 +29,15 @@ npm run smoke:mcp
 .\gradlew.bat build
 ```
 
-O JAR será criado em `build\libs`. Copie-o para a pasta `mods` da instância
-apenas depois de validar o build e faça backup do mundo.
+O JAR será criado em `build\libs`. Para o servidor limpo isolado, use
+`.\scripts\update-test-server-mod.ps1`; o script recompila, só atualiza quando
+a porta do servidor estiver livre e confirma a cópia por SHA-256. Para outras
+instâncias, faça backup, encerre o servidor normalmente e copie o JAR atual
+para a pasta `mods` antes de reiniciá-lo.
 
 Para desenvolvimento iterativo, use `.\scripts\start-test-server.ps1` para
-iniciar o servidor limpo. Testes no ATM10 e em outros modpacks fazem parte de uma etapa final de
+iniciar o servidor limpo; o script compila e instala o JAR atual antes do
+início. Testes no ATM10 e em outros modpacks fazem parte de uma etapa final de
 compatibilidade, depois das mudanças funcionais; compilação na instância limpa
 não prova compatibilidade com todos os packs.
 
@@ -66,5 +70,6 @@ online (e nome quando há mais de um). A consulta de inventário lista itens e
 quantidades, sem componentes/NBT; `get_block_state` consulta uma coordenada
 explícita sem carregar chunks; `get_player_region` consulta até 75 posições
 numa caixa 5×3×5 ao redor do jogador selecionado, também sem carregar chunks.
+`get_registry_snapshot` lista conteúdo registrado em páginas limitadas.
 Sem mod/servidor ou com token diferente, as
 ferramentas retornam erro explícito, não estado fictício.

@@ -9,9 +9,13 @@ Não registre tokens, dados pessoais ou logs brutos.
 Conectar clientes compatíveis com MCP (inicialmente VS Code/Copilot) a um
 servidor Minecraft NeoForge por uma ponte local. As ferramentas MCP
 `minecraft_status`, `get_world_info`, `get_player_state`,
-`get_player_inventory`, `get_block_state` e `get_player_region` fazem consultas
-somente leitura ao servidor. Não há integração direta com modelo/provedor; MCP
-é a interface dos clientes.
+`get_player_inventory`, `get_block_state`, `get_player_region` e
+`get_registry_snapshot` fazem consultas somente leitura ao servidor. Não há
+integração direta com modelo/provedor; MCP é a interface dos clientes.
+
+A implementação atual já valida status do servidor, visão do mundo, estado do
+jogador, inventário, consulta pontual de bloco, inspeção local da região do
+jogador e paginação limitada de registros ativos do servidor.
 
 **Objetivo de longo prazo:** um sistema em que uma IA possa ajudar a planejar e,
 com autorização, executar progressões extensas em modpacks. A interação poderá
@@ -455,6 +459,18 @@ retornam erro, nunca valores simulados.
   distantes retornou `chunk_not_loaded`, sem carregar o chunk. `npm test`
   passou (12 testes), `npm run build` passou e `.\gradlew.bat build
   --no-daemon` passou. As leituras não alteraram o mundo.
+- Diagnóstico de `get_registry_snapshot` (2026-11-06): no servidor conectado,
+  status, mundo, jogador, inventário, bloco e região responderam, mas a consulta
+  de registros expirou. O JAR construído continha o handler
+  `registry_snapshot_request`; o JAR instalado no servidor limpo em
+  `test-environment` era mais antigo e não continha esse handler. Após a porta
+  do servidor ficar livre, o JAR de teste foi atualizado pelo novo script e
+  conferido por SHA-256. A execução subsequente iniciou o servidor com o JAR
+  atualizado; `minecraft_status` confirmou a conexão e
+  `get_registry_snapshot(kind=mods, page=0, pageSize=10)` retornou uma entrada
+  para o namespace `minecraft`, com contagem 3683. O timeout não se repetiu.
+  O inicializador compila e sincroniza o artefato e bloqueia a substituição
+  enquanto a porta configurada estiver ativa.
 - A validação foi feita por uma sessão MCP local temporária, pois o host do
   VS Code não reiniciou automaticamente o servidor MCP após o processo ser
   encerrado. O servidor Minecraft de teste foi deixado ativo; o MCP da
@@ -516,7 +532,7 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 3 | Snapshot somente leitura dos slots ocupados do inventário do jogador | Concluída; `get_player_inventory` validado no servidor limpo |
 | 4 | Inspeção somente leitura de um bloco por dimensão e coordenada | **Concluída; respostas MCP, chunk carregado e `chunk_not_loaded` validados no servidor limpo** |
 | 5 | Inspeção de regiões pequenas com limites rígidos | **Concluída; caixa 5×3×5 e até 75 posições validadas no servidor limpo** |
-| 6 | Descoberta paginada do conteúdo registrado: mods, itens, blocos, tags e receitas | **Concluída; `get_registry_snapshot` lista namespaces, IDs e tags em páginas limitadas** |
+| 6 | Descoberta paginada do conteúdo registrado: mods, itens, blocos, tags e receitas | **Concluída; `get_registry_snapshot` validada via MCP no servidor limpo após instalar o JAR atualizado** |
 | 7 | Importação de schematics como dados não confiáveis, com limites e prévia | Planejada; sem aplicação automática |
 | 8 | Definir autorização, confirmação, limites e recuperação antes de qualquer escrita | Obrigatória antes da etapa 9 |
 | 9 | Ações restritas, tipadas, verificadas e executadas no servidor | Planejada; bloqueada até a política da etapa 8 |

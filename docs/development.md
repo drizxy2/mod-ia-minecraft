@@ -12,7 +12,7 @@ npm run smoke:mcp
 .\gradlew.bat runClient
 ```
 
-`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das seis
+`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das sete
 ferramentas somente leitura; também confirma que o MCP retorna
 indisponibilidade explícita quando o mod não está conectado.
 
@@ -22,11 +22,16 @@ aceitação da EULA. Não automatize aceite para uma instalação de produção.
 ## Ciclo rápido e compatibilidade
 
 - Use o servidor NeoForge limpo, sem ATM10, em
-  `test-environment/neoforge-1.21.1-21.1.215` para iteração rápida. O JAR está
-  na pasta `mods`; a EULA ainda precisa ser aceita manualmente pelo usuário.
+  `test-environment/neoforge-1.21.1-21.1.215` para iteração rápida. A EULA
+  ainda precisa ser aceita manualmente pelo usuário.
 - Inicie esse servidor com `.\scripts\start-test-server.ps1`; o script requer
-  Java 21 e recusa iniciar se a EULA não estiver aceita ou se não puder limitar
-  a execução à instância de teste.
+  Java 21, compila e instala o JAR atual na pasta `mods`, e recusa iniciar se a
+  EULA não estiver aceita. A atualização do JAR é interrompida se a porta
+  configurada do servidor já estiver em uso; encerre o servidor normalmente
+  antes de atualizá-lo.
+- Para compilar/atualizar o JAR sem iniciar o servidor, execute
+  `.\scripts\update-test-server-mod.ps1`. O script verifica o SHA-256 do JAR
+  instalado após a cópia.
 - Execute testes automatizados sempre. Para alterações de carregamento,
   lifecycle, rede ou estado do jogo, faça também smoke test in-game na cópia
   limpa quando estiver pronta.

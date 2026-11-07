@@ -14,13 +14,15 @@ instruções:
 ## Estado e limites atuais
 
 - Alvo confirmado: Minecraft 1.21.1, NeoForge 21.1.215 e Java 21.
-- O MCP oferece `minecraft_status`, `get_world_info`, `get_player_state` e
-  `get_player_inventory`.
-- O status, mundo, estado do jogador e inventário foram consultados com sucesso
-  no servidor limpo de teste por MCP. A validação não comprova compatibilidade
-  com ATM10 ou outros modpacks.
-- As ferramentas são somente leitura. Ainda não há NPC, inspeção de blocos,
-  acesso a containers/redes, planejamento persistente nem ações de escrita.
+- O MCP oferece sete ferramentas somente leitura: `minecraft_status`,
+  `get_world_info`, `get_player_state`, `get_player_inventory`,
+  `get_block_state`, `get_player_region` e `get_registry_snapshot`.
+- O conjunto foi validado por MCP no servidor limpo de teste: status, mundo,
+  estado do jogador, inventário, bloco, região e snapshot paginado de registros.
+  A validação não comprova compatibilidade com ATM10 ou outros modpacks.
+- As ferramentas são somente leitura. Ainda não há NPC, acesso a
+  containers/redes, planejamento persistente, registro de contexto do agente,
+  nem ações de escrita.
 
 ## Regras de desenvolvimento
 

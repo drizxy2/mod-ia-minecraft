@@ -114,7 +114,7 @@ test("requires bridge authentication and returns live status through MCP", async
   }
 });
 
-test("returns read-only world, player, and inventory snapshots through MCP", async () => {
+test("returns read-only world, player, block, region, inventory, and registry snapshots through MCP", async () => {
   const bridge = await startBridgeSocketServer(TOKEN, 0);
   const modSocket = new WebSocket(`ws://127.0.0.1:${bridge.port}`, {
     headers: { Authorization: "Bearer " + TOKEN },
@@ -325,6 +325,40 @@ test("returns read-only world, player, and inventory snapshots through MCP", asy
     const regionResult = await regionResultPromise;
     assert.equal(regionResult.isError, false);
     assert.deepEqual(regionResult.structuredContent, regionResultData);
+
+    const registryRequestPromise = takeRequest();
+    const registryResultPromise = client.callTool({
+      name: "get_registry_snapshot",
+      arguments: { kind: "mods", page: 0, pageSize: 10 },
+    });
+    const registryRequest = await registryRequestPromise;
+    assert.equal(registryRequest.type, "registry_snapshot_request");
+    assert.equal(registryRequest.kind, "mods");
+    assert.equal(registryRequest.page, 0);
+    assert.equal(registryRequest.pageSize, 10);
+    const registryResultData = {
+      snapshot: {
+        kind: "mods",
+        page: 0,
+        pageSize: 10,
+        total: 1,
+        entries: [{ id: "minecraft", label: "minecraft", count: 42 }],
+        observedAt: new Date().toISOString(),
+      },
+      error: null,
+      observedAt: new Date().toISOString(),
+    };
+    modSocket.send(
+      JSON.stringify({
+        protocolVersion: 1,
+        type: "registry_snapshot_response",
+        requestId: registryRequest.requestId,
+        ...registryResultData,
+      }),
+    );
+    const registryResult = await registryResultPromise;
+    assert.equal(registryResult.isError, false);
+    assert.deepEqual(registryResult.structuredContent, registryResultData);
   } finally {
     await client.close();
     await mcpServer.close();

@@ -9,8 +9,9 @@ NeoForge 21.1.215
 Java 21 x64
 ```
 
-O JAR `minecraftaibridge-0.1.0.jar` está colocado na pasta `mods` desse
-servidor. A instância ATM10 e os mundos do usuário não foram alterados.
+O JAR `minecraftaibridge-0.1.0.jar` fica na pasta `mods` desse servidor. O
+inicializador compila e sincroniza o JAR atual antes de iniciar; a instância
+ATM10 e os mundos do usuário não são alterados por esse fluxo.
 Os arquivos baixados do servidor, mundos, logs e configs locais são ignorados
 pelo Git via `test-environment/**`.
 
@@ -63,7 +64,8 @@ mundos de produção aqui.
 4. Confirmar no log que o mod inicializou e conectou a ponte.
 5. Chamar `minecraft_status` e verificar Minecraft 1.21.1, NeoForge 21.1.215,
    tipo `dedicated`, jogadores e horário.
-6. Desligar o servidor normalmente e confirmar que o processo saiu.
+6. Chamar `get_registry_snapshot` com `kind=mods`, página 0 e tamanho 10.
+7. Desligar o servidor normalmente e confirmar que o processo saiu.
 
 O sucesso do build Gradle, dos testes de socket simulados ou da discovery do
 JAR não substitui esse teste in-game.
@@ -86,6 +88,13 @@ Interpretação:
   JAR atualizado está na pasta `mods` do servidor e reiniciá-lo normalmente.
 - Servidor registra pedido, mas o MCP não registra resposta: compartilhar
   somente essas linhas de log sanitizadas; não compartilhar tokens.
+- Se status, mundo, jogador e inspeção de região respondem, mas
+  `get_registry_snapshot` expira, o servidor pode estar usando um JAR anterior
+  que não reconhece `registry_snapshot_request`. Faça backup, encerre o
+  servidor normalmente e inicie-o por `.\scripts\start-test-server.ps1` para
+  compilar e instalar o JAR atual; ou execute
+  `.\scripts\update-test-server-mod.ps1` com o servidor parado e depois
+  reinicie-o.
 
 Após atualizar o JAR, faça backup de `world` e encerre o servidor normalmente
 antes de substituir o arquivo em `mods`. A etapa de inspeção de bloco foi
