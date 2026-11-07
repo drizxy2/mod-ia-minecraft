@@ -3,6 +3,8 @@ import WebSocket from "ws";
 import {
   PROTOCOL_VERSION,
   blockStateRequestSchema,
+  blockBatchProposeRequestSchema,
+  blockBatchStatusRequestSchema,
   bridgeMessageSchema,
   playerStateRequestSchema,
   playerInventoryRequestSchema,
@@ -14,6 +16,7 @@ import {
   worldInfoRequestSchema,
   type MinecraftStatus,
   type BlockState,
+  type BlockBatchChange,
   type PlayerRegion,
   type PlayerState,
   type PlayerInventory,
@@ -32,6 +35,8 @@ type PendingRequest = {
     | "player_state_response"
     | "player_inventory_response"
     | "block_state_response"
+    | "block_batch_propose_response"
+    | "block_batch_status_response"
     | "player_region_response"
     | "registry_snapshot_response"
     | "quest_snapshot_response"
@@ -49,6 +54,92 @@ export class BridgeState {
 
   get schematicsDirectory(): string | undefined {
     return this.hello?.schematicsDirectory;
+  }
+
+  proposeBlockBatch(
+    dimension: string,
+    changes: BlockBatchChange[],
+    timeoutMs = 5_000,
+  ): Promise<{
+    batchId: string;
+    dimension: string;
+    state: "awaiting_approval" | "rejected";
+    changeCount: number | null;
+    changes: BlockBatchChange[];
+    expiresAt: string | null;
+    error: string | null;
+  }> {
+    const request = blockBatchProposeRequestSchema.parse({
+      protocolVersion: PROTOCOL_VERSION,
+      type: "block_batch_propose_request",
+      requestId: randomUUID(),
+      batchId: randomUUID(),
+      dimension,
+      changes,
+    });
+    return this.request(
+      request,
+      "block_batch_propose_response",
+      "block batch proposal",
+      (message) => {
+        if (message.type !== "block_batch_propose_response") {
+          throw new Error("Unexpected Minecraft block batch proposal response");
+        }
+        return {
+          batchId: message.batchId,
+          dimension: message.dimension,
+          state: message.state,
+          changeCount: message.changeCount,
+          changes: message.changes,
+          expiresAt: message.expiresAt,
+          error: message.error,
+        };
+      },
+      timeoutMs,
+    );
+  }
+
+  requestBlockBatchStatus(
+    batchId: string,
+    timeoutMs = 5_000,
+  ): Promise<{
+    batchId: string;
+    state:
+      | "awaiting_approval"
+      | "applied"
+      | "partially_applied"
+      | "rejected"
+      | "expired"
+      | "not_found"
+      | "unavailable";
+    appliedCount: number;
+    error: string | null;
+    expiresAt: string | null;
+  }> {
+    const request = blockBatchStatusRequestSchema.parse({
+      protocolVersion: PROTOCOL_VERSION,
+      type: "block_batch_status_request",
+      requestId: randomUUID(),
+      batchId,
+    });
+    return this.request(
+      request,
+      "block_batch_status_response",
+      "block batch status",
+      (message) => {
+        if (message.type !== "block_batch_status_response") {
+          throw new Error("Unexpected Minecraft block batch status response");
+        }
+        return {
+          batchId: message.batchId,
+          state: message.state,
+          appliedCount: message.appliedCount,
+          error: message.error,
+          expiresAt: message.expiresAt,
+        };
+      },
+      timeoutMs,
+    );
   }
 
   get isConnected(): boolean {

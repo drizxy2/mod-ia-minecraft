@@ -1,12 +1,14 @@
 # Minecraft AI Bridge
 
 Base para conectar clientes compatíveis com MCP ao estado real de um
-servidor Minecraft com o mod NeoForge. As ferramentas atuais são
+servidor Minecraft com o mod NeoForge. As ferramentas de consulta são
 `minecraft_status`, `get_world_info`, `get_player_state`,
 `get_player_inventory`, `get_block_state`, `get_player_region` e
 `get_registry_snapshot`, além das consultas `get_quest_snapshot` e
-`get_recipe_snapshot`. `inspect_schematic` faz prévia local de schematics; todas
-são somente leitura e nenhuma altera o mundo.
+`get_recipe_snapshot`. `inspect_schematic` faz prévia local de schematics.
+`propose_block_batch` propõe até oito alterações de blocos sem executá-las;
+`get_block_batch_status` consulta o estado. A alteração só ocorre após
+habilitação temporária e aprovação explícita de operador no Minecraft.
 Ao iniciar no cliente físico, o mod cria `<diretório da instância>/schematics`;
 no mundo integrado o MCP descobre essa pasta pela ponte local autenticada.
 `MINECRAFT_SCHEMATICS_DIR` segue disponível como override.
@@ -38,6 +40,7 @@ até a ATM Star no ATM10). A IA interpreta pedidos, pergunta preferências e
 propõe planos; o mod consulta o estado real, valida permissões e executa apenas
 operações permitidas, mantendo um diário verificável. A forma de atuação (NPC
 ou controle do jogador) é independente do nível de autonomia (Ask/Consulta ou
-Agent/Agente). Nada disso está implementado ainda: a ponte atual é somente
-leitura. Veja [documentacao.md](documentacao.md) para a divisão de
+Agent/Agente). NPC, controle do jogador, planejamento e persistência ainda não
+estão implementados; a única escrita disponível é o fluxo limitado e aprovado
+de blocos. Veja [documentacao.md](documentacao.md) para a divisão de
 responsabilidades e o fluxo conceitual.

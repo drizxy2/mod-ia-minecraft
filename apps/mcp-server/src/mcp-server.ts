@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { BridgeState } from "./bridge/bridge-state.js";
 import {
+  blockBatchChangeSchema,
   blockPropertySchema,
   inventoryItemSchema,
   playerRegionSchema,
@@ -247,6 +248,113 @@ export function createMcpServer(
         const message = error instanceof Error ? error.message : "Unknown bridge error";
         return {
           content: [{ type: "text", text: `Minecraft block state unavailable: ${message}` }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "propose_block_batch",
+    {
+      title: "Propose Minecraft block changes",
+      description:
+        "Prepares a read-only preview of at most 8 block changes. It never edits the world. The server operator must enable writes with /minecraftaibridge writes enable and explicitly approve this exact batch in Minecraft with /minecraftaibridge approve <batchId> before any changes occur.",
+      inputSchema: {
+        dimension: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/),
+        changes: z.array(blockBatchChangeSchema).min(1).max(8),
+      },
+      outputSchema: {
+        batchId: z.string().uuid(),
+        dimension: z.string().min(1).max(255),
+        state: z.enum(["awaiting_approval", "rejected"]),
+        changeCount: z.number().int().positive().max(8).nullable(),
+        changes: z.array(blockBatchChangeSchema).max(8),
+        expiresAt: z.string().datetime({ offset: true }).nullable(),
+        error: z.enum([
+          "server_unavailable",
+          "invalid_dimension",
+          "dimension_not_found",
+          "coordinates_out_of_range",
+          "out_of_build_height",
+          "chunk_not_loaded",
+          "invalid_block",
+          "unsafe_block",
+          "duplicate_position",
+          "too_many_pending",
+          "batch_id_in_use",
+          "no_change",
+        ]).nullable(),
+      },
+    },
+    async ({ dimension, changes }) => {
+      try {
+        const result = await bridgeState.proposeBlockBatch(dimension, changes);
+        const description = result.state === "awaiting_approval"
+          ? `Batch ${result.batchId} awaits operator approval in Minecraft.`
+          : `Block batch rejected: ${result.error}`;
+        return {
+          content: [{ type: "text", text: `${description}\n${JSON.stringify(result)}` }],
+          structuredContent: result,
+          isError: result.state === "rejected",
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown bridge error";
+        return {
+          content: [{ type: "text", text: `Could not propose block batch: ${message}` }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_block_batch_status",
+    {
+      title: "Minecraft block batch status",
+      description:
+        "Checks whether a proposed block batch is awaiting operator approval, applied, rejected, expired, partially applied, or unavailable. Read-only.",
+      inputSchema: { batchId: z.string().uuid() },
+      outputSchema: {
+        batchId: z.string().uuid(),
+        state: z.enum([
+          "awaiting_approval",
+          "applied",
+          "partially_applied",
+          "rejected",
+          "expired",
+          "not_found",
+          "unavailable",
+        ]),
+        appliedCount: z.number().int().nonnegative().max(8),
+        error: z.enum([
+          "writes_disabled",
+          "batch_expired",
+          "batch_not_found",
+          "state_changed",
+          "chunk_not_loaded",
+          "block_update_failed",
+          "server_unavailable",
+        ]).nullable(),
+        expiresAt: z.string().datetime({ offset: true }).nullable(),
+      },
+    },
+    async ({ batchId }) => {
+      try {
+        const result = await bridgeState.requestBlockBatchStatus(batchId);
+        return {
+          content: [{ type: "text", text: JSON.stringify(result) }],
+          structuredContent: result,
+          isError:
+            result.state === "rejected" ||
+            result.state === "expired" ||
+            result.state === "not_found" ||
+            result.state === "unavailable",
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown bridge error";
+        return {
+          content: [{ type: "text", text: `Block batch status unavailable: ${message}` }],
           isError: true,
         };
       }

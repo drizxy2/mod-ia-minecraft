@@ -5,6 +5,10 @@ import {
   blockStateRequestSchema,
   blockStateResponseSchema,
   blockStateSchema,
+  blockBatchProposeRequestSchema,
+  blockBatchProposeResponseSchema,
+  blockBatchStatusRequestSchema,
+  blockBatchStatusResponseSchema,
   minecraftStatusSchema,
   playerInventoryRequestSchema,
   playerInventorySchema,
@@ -93,6 +97,93 @@ test("accepts only absolute client schematic directory paths ending in schematic
       schematicsDirectory: "C:\\instance\\config",
     }).success,
     false,
+  );
+});
+
+test("validates bounded block batch proposals and status responses", () => {
+  const request = {
+    protocolVersion: 1,
+    type: "block_batch_propose_request",
+    requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
+    batchId: "75e38469-6168-40cc-9bb4-7b04d9606168",
+    dimension: "minecraft:overworld",
+    changes: [{ x: 1, y: 64, z: 2, blockId: "minecraft:stone" }],
+  };
+  assert.equal(blockBatchProposeRequestSchema.safeParse(request).success, true);
+  assert.equal(
+    blockBatchProposeRequestSchema.safeParse({
+      ...request,
+      changes: [request.changes[0], request.changes[0]],
+    }).success,
+    false,
+  );
+  assert.equal(
+    blockBatchProposeRequestSchema.safeParse({
+      ...request,
+      changes: Array.from({ length: 9 }, (_, x) => ({
+        x,
+        y: 64,
+        z: 2,
+        blockId: "minecraft:stone",
+      })),
+    }).success,
+    false,
+  );
+
+  const proposal = {
+    protocolVersion: 1,
+    type: "block_batch_propose_response",
+    requestId: request.requestId,
+    batchId: request.batchId,
+    dimension: request.dimension,
+    state: "awaiting_approval",
+    changeCount: 1,
+    changes: request.changes,
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    error: null,
+  };
+  assert.equal(blockBatchProposeResponseSchema.safeParse(proposal).success, true);
+  assert.equal(
+    blockBatchProposeResponseSchema.safeParse({
+      ...proposal,
+      changes: undefined,
+    }).success,
+    false,
+  );
+  assert.equal(
+    blockBatchStatusRequestSchema.safeParse({
+      protocolVersion: 1,
+      type: "block_batch_status_request",
+      requestId: request.requestId,
+      batchId: request.batchId,
+    }).success,
+    true,
+  );
+  assert.equal(
+    blockBatchStatusResponseSchema.safeParse({
+      protocolVersion: 1,
+      type: "block_batch_status_response",
+      requestId: request.requestId,
+      batchId: request.batchId,
+      state: "applied",
+      appliedCount: 1,
+      error: null,
+      expiresAt: null,
+    }).success,
+    true,
+  );
+  assert.equal(
+    blockBatchStatusResponseSchema.safeParse({
+      protocolVersion: 1,
+      type: "block_batch_status_response",
+      requestId: request.requestId,
+      batchId: request.batchId,
+      state: "unavailable",
+      appliedCount: 0,
+      error: "server_unavailable",
+      expiresAt: null,
+    }).success,
+    true,
   );
 });
 

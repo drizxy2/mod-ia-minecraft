@@ -14,6 +14,10 @@
     { "$ref": "#/$defs/playerInventoryResponse" },
     { "$ref": "#/$defs/blockStateRequest" },
     { "$ref": "#/$defs/blockStateResponse" },
+    { "$ref": "#/$defs/blockBatchProposeRequest" },
+    { "$ref": "#/$defs/blockBatchProposeResponse" },
+    { "$ref": "#/$defs/blockBatchStatusRequest" },
+    { "$ref": "#/$defs/blockBatchStatusResponse" },
     { "$ref": "#/$defs/playerRegionRequest" },
     { "$ref": "#/$defs/playerRegionResponse" },
     { "$ref": "#/$defs/registrySnapshotRequest" },
@@ -97,6 +101,112 @@
         "x": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
         "y": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
         "z": { "type": "integer", "minimum": -30000000, "maximum": 30000000 }
+      }
+    },
+    "blockBatchChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z", "blockId"],
+      "properties": {
+        "x": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
+        "y": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
+        "z": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
+        "blockId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[a-z0-9_.-]+:[a-z0-9/._-]+$"
+        }
+      }
+    },
+    "blockBatchProposeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "batchId", "dimension", "changes"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "block_batch_propose_request" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "batchId": { "type": "string", "format": "uuid" },
+        "dimension": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[a-z0-9_.-]+:[a-z0-9/._-]+$"
+        },
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/blockBatchChange" }
+        }
+      }
+    },
+    "blockBatchProposeResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocolVersion", "type", "requestId", "batchId", "dimension", "state",
+        "changeCount", "changes", "expiresAt", "error"
+      ],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "block_batch_propose_response" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "batchId": { "type": "string", "format": "uuid" },
+        "dimension": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "state": { "enum": ["awaiting_approval", "rejected"] },
+        "changeCount": { "type": ["integer", "null"], "minimum": 1, "maximum": 8 },
+        "changes": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/blockBatchChange" }
+        },
+        "expiresAt": { "type": ["string", "null"], "format": "date-time" },
+        "error": {
+          "enum": [
+            "server_unavailable", "invalid_dimension", "dimension_not_found",
+            "coordinates_out_of_range", "out_of_build_height", "chunk_not_loaded",
+            "invalid_block", "unsafe_block", "duplicate_position", "too_many_pending",
+            "batch_id_in_use", "no_change", null
+          ]
+        }
+      }
+    },
+    "blockBatchStatusRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "batchId"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "block_batch_status_request" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "batchId": { "type": "string", "format": "uuid" }
+      }
+    },
+    "blockBatchStatusResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocolVersion", "type", "requestId", "batchId", "state",
+        "appliedCount", "error", "expiresAt"
+      ],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "block_batch_status_response" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "batchId": { "type": "string", "format": "uuid" },
+        "state": {
+          "enum": ["awaiting_approval", "applied", "partially_applied", "rejected", "expired", "not_found", "unavailable"]
+        },
+        "appliedCount": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "error": {
+          "enum": [
+            "writes_disabled", "batch_expired", "batch_not_found", "state_changed",
+            "chunk_not_loaded", "block_update_failed", "server_unavailable", null
+          ]
+        },
+        "expiresAt": { "type": ["string", "null"], "format": "date-time" }
       }
     },
     "playerRegionRequest": {

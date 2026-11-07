@@ -15,6 +15,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -31,6 +33,7 @@ import java.net.http.WebSocket;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +69,10 @@ public final class MinecraftBridgeClient implements AutoCloseable {
     private static final int MAX_RECIPE_INGREDIENTS = 16;
     private static final int MAX_RECIPE_ALTERNATIVES = 16;
     private static final int MAX_RECIPES = 100_000;
+    private static final int MAX_BLOCK_BATCH_SIZE = 8;
+    private static final int MAX_PENDING_BLOCK_BATCHES = 32;
+    private static final long BLOCK_BATCH_TTL_MILLIS = 120_000;
+    private static final long TERMINAL_BATCH_RETENTION_MILLIS = 300_000;
     private static final int MIN_TOKEN_LENGTH = 32;
     private static final Pattern REQUEST_ID_PATTERN =
             Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$");
@@ -79,6 +86,8 @@ public final class MinecraftBridgeClient implements AutoCloseable {
             new AtomicReference<>(List.of());
     private final AtomicReference<WebSocket> webSocket = new AtomicReference<>();
     private final AtomicBoolean closed = new AtomicBoolean();
+    private final Map<String, PendingBlockBatch> blockBatches = new HashMap<>();
+    private volatile boolean writesEnabled;
     private final AtomicBoolean reconnectScheduled = new AtomicBoolean();
     private final AtomicInteger reconnectAttempts = new AtomicInteger();
     private final ScheduledExecutorService reconnectExecutor =
@@ -265,6 +274,8 @@ public final class MinecraftBridgeClient implements AutoCloseable {
                 case "player_state_request" -> handlePlayerStateRequest(socket, request);
                 case "player_inventory_request" -> handlePlayerInventoryRequest(socket, request);
                 case "block_state_request" -> handleBlockStateRequest(socket, request);
+                case "block_batch_propose_request" -> handleBlockBatchProposeRequest(socket, request);
+                case "block_batch_status_request" -> handleBlockBatchStatusRequest(socket, request);
                 case "player_region_request" -> handlePlayerRegionRequest(socket, request);
                 case "registry_snapshot_request" -> handleRegistrySnapshotRequest(socket, request);
                 case "quest_snapshot_request" -> handleQuestSnapshotRequest(socket, request);
@@ -533,11 +544,340 @@ public final class MinecraftBridgeClient implements AutoCloseable {
         }
     }
 
+    private static String readString(JsonObject request, String field) {
+        if (!request.has(field)
+                || !request.get(field).isJsonPrimitive()
+                || !request.get(field).getAsJsonPrimitive().isString()) {
+            return null;
+        }
+        return request.get(field).getAsString();
+    }
+
     private void sendBlockStateError(WebSocket socket, JsonObject request, String error) {
         JsonObject response = createResponseHeader("block_state_response", request);
         response.add("block", null);
         response.addProperty("error", error);
         response.addProperty("observedAt", Instant.now().toString());
+        sendResponse(socket, response);
+    }
+
+    private void handleBlockBatchProposeRequest(WebSocket socket, JsonObject request) {
+        String batchId = readString(request, "batchId");
+        String dimension = readString(request, "dimension");
+        if (request.size() != 6
+                || batchId == null
+                || !REQUEST_ID_PATTERN.matcher(batchId).matches()
+                || dimension == null
+                || dimension.length() > 255
+                || !request.has("changes")
+                || !request.get("changes").isJsonArray()) {
+            rejectRequest();
+            return;
+        }
+        JsonArray changes = request.getAsJsonArray("changes");
+        if (changes.isEmpty() || changes.size() > MAX_BLOCK_BATCH_SIZE) {
+            rejectRequest();
+            return;
+        }
+        ResourceLocation dimensionLocation = ResourceLocation.tryParse(dimension);
+        if (dimensionLocation == null || !dimensionLocation.toString().equals(dimension)) {
+            sendBlockBatchProposeError(socket, request, batchId, "invalid_dimension");
+            return;
+        }
+        MinecraftServer activeServer = server;
+        if (activeServer == null || closed.get()) {
+            sendBlockBatchProposeError(socket, request, batchId, "server_unavailable");
+            return;
+        }
+        try {
+            activeServer.execute(() -> proposeBlockBatch(
+                    activeServer, socket, request, batchId, dimensionLocation, changes
+            ));
+        } catch (java.util.concurrent.RejectedExecutionException exception) {
+            sendBlockBatchProposeError(socket, request, batchId, "server_unavailable");
+        }
+    }
+
+    private void proposeBlockBatch(
+            MinecraftServer activeServer,
+            WebSocket socket,
+            JsonObject request,
+            String batchId,
+            ResourceLocation dimensionLocation,
+            JsonArray changes
+    ) {
+        if (closed.get() || server != activeServer) {
+            sendBlockBatchProposeError(socket, request, batchId, "server_unavailable");
+            return;
+        }
+        pruneBlockBatches();
+        if (blockBatches.containsKey(batchId)) {
+            sendBlockBatchProposeError(socket, request, batchId, "batch_id_in_use");
+            return;
+        }
+        long activeBatches = blockBatches.values().stream()
+                .filter(batch -> "awaiting_approval".equals(batch.state))
+                .count();
+        if (activeBatches >= MAX_PENDING_BLOCK_BATCHES) {
+            sendBlockBatchProposeError(socket, request, batchId, "too_many_pending");
+            return;
+        }
+        ServerLevel level = activeServer.getLevel(
+                ResourceKey.create(Registries.DIMENSION, dimensionLocation)
+        );
+        if (level == null) {
+            sendBlockBatchProposeError(socket, request, batchId, "dimension_not_found");
+            return;
+        }
+
+        List<BlockChange> parsedChanges = new ArrayList<>();
+        Set<BlockPos> positions = new LinkedHashSet<>();
+        for (var element : changes) {
+            if (!element.isJsonObject()) {
+                rejectRequest();
+                return;
+            }
+            JsonObject change = element.getAsJsonObject();
+            if (change.size() != 4) {
+                rejectRequest();
+                return;
+            }
+            Integer x = readInteger(change, "x");
+            Integer y = readInteger(change, "y");
+            Integer z = readInteger(change, "z");
+            String blockId = readString(change, "blockId");
+            if (x == null || y == null || z == null || blockId == null || blockId.length() > MAX_ITEM_ID_LENGTH) {
+                rejectRequest();
+                return;
+            }
+            if (x < -MAX_HORIZONTAL_BLOCK_COORDINATE || x > MAX_HORIZONTAL_BLOCK_COORDINATE
+                    || z < -MAX_HORIZONTAL_BLOCK_COORDINATE || z > MAX_HORIZONTAL_BLOCK_COORDINATE) {
+                sendBlockBatchProposeError(socket, request, batchId, "coordinates_out_of_range");
+                return;
+            }
+            if (y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()) {
+                sendBlockBatchProposeError(socket, request, batchId, "out_of_build_height");
+                return;
+            }
+            ResourceLocation blockLocation = ResourceLocation.tryParse(blockId);
+            if (blockLocation == null || !blockLocation.toString().equals(blockId)) {
+                sendBlockBatchProposeError(socket, request, batchId, "invalid_block");
+                return;
+            }
+            Block targetBlock = BuiltInRegistries.BLOCK.getOptional(blockLocation).orElse(null);
+            if (targetBlock == null) {
+                sendBlockBatchProposeError(socket, request, batchId, "invalid_block");
+                return;
+            }
+            BlockState targetState = targetBlock.defaultBlockState();
+            if (targetBlock instanceof EntityBlock) {
+                sendBlockBatchProposeError(socket, request, batchId, "unsafe_block");
+                return;
+            }
+            BlockPos position = new BlockPos(x, y, z);
+            if (!positions.add(position)) {
+                sendBlockBatchProposeError(socket, request, batchId, "duplicate_position");
+                return;
+            }
+            LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+            if (chunk == null) {
+                sendBlockBatchProposeError(socket, request, batchId, "chunk_not_loaded");
+                return;
+            }
+            BlockState expectedState = chunk.getBlockState(position);
+            if (expectedState.getBlock() instanceof EntityBlock) {
+                sendBlockBatchProposeError(socket, request, batchId, "unsafe_block");
+                return;
+            }
+            if (expectedState.equals(targetState)) {
+                sendBlockBatchProposeError(socket, request, batchId, "no_change");
+                return;
+            }
+            parsedChanges.add(new BlockChange(position, expectedState, targetState, blockId));
+        }
+
+        long expiresAtMillis = System.currentTimeMillis() + BLOCK_BATCH_TTL_MILLIS;
+        PendingBlockBatch batch = new PendingBlockBatch(
+                batchId,
+                level,
+                List.copyOf(parsedChanges),
+                expiresAtMillis,
+                System.currentTimeMillis()
+        );
+        blockBatches.put(batchId, batch);
+        JsonObject response = createResponseHeader("block_batch_propose_response", request);
+        response.addProperty("batchId", batchId);
+        response.addProperty("dimension", dimensionLocation.toString());
+        response.addProperty("state", "awaiting_approval");
+        response.addProperty("changeCount", parsedChanges.size());
+        JsonArray preview = new JsonArray();
+        for (BlockChange change : parsedChanges) {
+            JsonObject entry = new JsonObject();
+            entry.addProperty("x", change.position.getX());
+            entry.addProperty("y", change.position.getY());
+            entry.addProperty("z", change.position.getZ());
+            entry.addProperty("blockId", change.blockId);
+            preview.add(entry);
+        }
+        response.add("changes", preview);
+        response.addProperty("expiresAt", Instant.ofEpochMilli(expiresAtMillis).toString());
+        response.add("error", null);
+        sendResponse(socket, response);
+    }
+
+    private void handleBlockBatchStatusRequest(WebSocket socket, JsonObject request) {
+        String batchId = readString(request, "batchId");
+        if (request.size() != 4 || batchId == null || !REQUEST_ID_PATTERN.matcher(batchId).matches()) {
+            rejectRequest();
+            return;
+        }
+        MinecraftServer activeServer = server;
+        if (activeServer == null || closed.get()) {
+            sendBlockBatchStatusError(socket, request, batchId, "server_unavailable");
+            return;
+        }
+        try {
+            activeServer.execute(() -> {
+                pruneBlockBatches();
+                PendingBlockBatch batch = blockBatches.get(batchId);
+                JsonObject response = createResponseHeader("block_batch_status_response", request);
+                response.addProperty("batchId", batchId);
+                if (batch == null) {
+                    response.addProperty("state", "not_found");
+                    response.addProperty("appliedCount", 0);
+                    response.addProperty("error", "batch_not_found");
+                    response.add("expiresAt", null);
+                } else {
+                    expireBatchIfNeeded(batch);
+                    response.addProperty("state", batch.state);
+                    response.addProperty("appliedCount", batch.appliedCount);
+                    if (batch.error == null) {
+                        response.add("error", null);
+                    } else {
+                        response.addProperty("error", batch.error);
+                    }
+                    if ("awaiting_approval".equals(batch.state)) {
+                        response.addProperty("expiresAt", Instant.ofEpochMilli(batch.expiresAtMillis).toString());
+                    } else {
+                        response.add("expiresAt", null);
+                    }
+                }
+                sendResponse(socket, response);
+            });
+        } catch (java.util.concurrent.RejectedExecutionException exception) {
+            sendBlockBatchStatusError(socket, request, batchId, "server_unavailable");
+        }
+    }
+
+    public void setWritesEnabled(boolean enabled) {
+        writesEnabled = enabled;
+        if (!enabled) {
+            for (PendingBlockBatch batch : blockBatches.values()) {
+                if ("awaiting_approval".equals(batch.state)) {
+                    batch.state = "rejected";
+                    batch.error = "writes_disabled";
+                }
+            }
+        }
+    }
+
+    public boolean approveBlockBatch(String batchId) {
+        PendingBlockBatch batch = blockBatches.get(batchId);
+        if (batch == null || !"awaiting_approval".equals(batch.state)) {
+            return false;
+        }
+        expireBatchIfNeeded(batch);
+        if (!"awaiting_approval".equals(batch.state)) {
+            return false;
+        }
+        if (!writesEnabled) {
+            batch.state = "rejected";
+            batch.error = "writes_disabled";
+            return false;
+        }
+        MinecraftServer activeServer = server;
+        if (activeServer == null || closed.get()) {
+            batch.state = "rejected";
+            batch.error = "server_unavailable";
+            return false;
+        }
+        for (BlockChange change : batch.changes) {
+            LevelChunk chunk = batch.level.getChunkSource()
+                    .getChunkNow(change.position.getX() >> 4, change.position.getZ() >> 4);
+            if (chunk == null) {
+                batch.state = "rejected";
+                batch.error = "chunk_not_loaded";
+                return false;
+            }
+            if (!chunk.getBlockState(change.position).equals(change.expectedState)) {
+                batch.state = "rejected";
+                batch.error = "state_changed";
+                return false;
+            }
+        }
+        for (BlockChange change : batch.changes) {
+            if (!batch.level.getBlockState(change.position).equals(change.expectedState)) {
+                batch.state = batch.appliedCount == 0 ? "rejected" : "partially_applied";
+                batch.error = "state_changed";
+                return false;
+            }
+            boolean changed = batch.level.setBlock(change.position, change.targetState, Block.UPDATE_ALL);
+            if (!changed || batch.level.getBlockState(change.position).getBlock() != change.targetState.getBlock()) {
+                batch.state = batch.appliedCount == 0 ? "rejected" : "partially_applied";
+                batch.error = "block_update_failed";
+                return false;
+            }
+            batch.appliedCount++;
+        }
+        batch.state = "applied";
+        return true;
+    }
+
+    private void pruneBlockBatches() {
+        long cutoff = System.currentTimeMillis() - TERMINAL_BATCH_RETENTION_MILLIS;
+        blockBatches.values().forEach(this::expireBatchIfNeeded);
+        blockBatches.values().removeIf(batch ->
+                !"awaiting_approval".equals(batch.state) && batch.createdAtMillis < cutoff
+        );
+    }
+
+    private void expireBatchIfNeeded(PendingBlockBatch batch) {
+        if ("awaiting_approval".equals(batch.state)
+                && System.currentTimeMillis() >= batch.expiresAtMillis) {
+            batch.state = "expired";
+            batch.error = "batch_expired";
+        }
+    }
+
+    private void sendBlockBatchProposeError(
+            WebSocket socket,
+            JsonObject request,
+            String batchId,
+            String error
+    ) {
+        JsonObject response = createResponseHeader("block_batch_propose_response", request);
+        response.addProperty("batchId", batchId);
+        response.addProperty("dimension", request.get("dimension").getAsString());
+        response.addProperty("state", "rejected");
+        response.add("changeCount", null);
+        response.add("changes", new JsonArray());
+        response.add("expiresAt", null);
+        response.addProperty("error", error);
+        sendResponse(socket, response);
+    }
+
+    private void sendBlockBatchStatusError(
+            WebSocket socket,
+            JsonObject request,
+            String batchId,
+            String error
+    ) {
+        JsonObject response = createResponseHeader("block_batch_status_response", request);
+        response.addProperty("batchId", batchId);
+        response.addProperty("state", "unavailable");
+        response.addProperty("appliedCount", 0);
+        response.addProperty("error", error);
+        response.add("expiresAt", null);
         sendResponse(socket, response);
     }
 
@@ -1382,6 +1722,39 @@ public final class MinecraftBridgeClient implements AutoCloseable {
             List<BlockPropertySnapshot> properties,
             boolean propertiesTruncated
     ) {
+    }
+
+    private record BlockChange(
+            BlockPos position,
+            BlockState expectedState,
+            BlockState targetState,
+            String blockId
+    ) {
+    }
+
+    private static final class PendingBlockBatch {
+        private final String batchId;
+        private final ServerLevel level;
+        private final List<BlockChange> changes;
+        private final long expiresAtMillis;
+        private final long createdAtMillis;
+        private String state = "awaiting_approval";
+        private int appliedCount;
+        private String error;
+
+        private PendingBlockBatch(
+                String batchId,
+                ServerLevel level,
+                List<BlockChange> changes,
+                long expiresAtMillis,
+                long createdAtMillis
+        ) {
+            this.batchId = batchId;
+            this.level = level;
+            this.changes = changes;
+            this.expiresAtMillis = expiresAtMillis;
+            this.createdAtMillis = createdAtMillis;
+        }
     }
 
     private record BlockPropertySnapshot(String name, String value) {

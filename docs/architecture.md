@@ -46,14 +46,26 @@
   ID/quantidade e o resultado de exibição da receita; truncamentos e erros são
   explícitos. Componentes de itens, condições específicas de receitas e saídas
   calculadas dinamicamente não são representados.
+- `propose_block_batch` prepara um lote de até oito blocos em uma dimensão
+  existente e em chunks já carregados, sem os carregar nem alterar o mundo.
+  Rejeita posições duplicadas, coordenadas inválidas, blocos com entidade e
+  blocos/estados não registrados. A proposta expira em dois minutos. A escrita
+  começa desabilitada em cada sessão; um operador precisa habilitá-la e aprovar
+  explicitamente o ID exato do lote. Antes de escrever, o servidor revalida o
+  estado original de todas as posições. `get_block_batch_status` é somente
+  leitura e expõe o resultado, inclusive aplicação parcial ou falha. Isso não
+  implementa NPC, controle do jogador, aplicação de schematics ou autonomia.
+  Atualizações normais de vizinhança podem afetar blocos adjacentes; o
+  mecanismo não avalia proteções de claims de outros mods.
 
 ## Responsabilidade sobre o mundo
 
 O servidor lógico é autoridade sobre jogo, entidades e estado. No cliente
 integrado, há servidor lógico dentro do cliente; em multiplayer há servidor
-físico remoto. O código de rede só lê snapshots seguros e não modifica o mundo.
-Qualquer futura alteração deverá ser enfileirada para o servidor lógico,
-validada novamente pelo mod e submetida às permissões do servidor.
+físico remoto. O código de rede só lê snapshots seguros e não modifica o mundo
+diretamente. O único fluxo de escrita atual é a proposta de blocos: a
+solicitação externa é enfileirada para o servidor lógico, validada novamente
+pelo mod e executada somente após habilitação e aprovação de operador.
 
 Para conteúdo de outros mods, a fonte de verdade é o registro e o
 `RecipeManager` do servidor ativo, consultados por ferramentas paginadas e

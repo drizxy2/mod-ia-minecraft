@@ -9,7 +9,7 @@ import { createMcpServer } from "../mcp-server.js";
 
 const TOKEN = "test-token-with-at-least-thirty-two-characters";
 
-test("requires bridge authentication and returns live status through MCP", async () => {
+test("requires bridge authentication and exposes block proposals and live status through MCP", async () => {
   const bridge = await startBridgeSocketServer(TOKEN, 0);
   let modSocket: WebSocket | undefined;
   let client: Client | undefined;
@@ -65,6 +65,8 @@ test("requires bridge authentication and returns live status through MCP", async
         "get_player_state",
         "get_player_inventory",
         "get_block_state",
+        "propose_block_batch",
+        "get_block_batch_status",
         "get_player_region",
         "get_recipe_snapshot",
         "get_quest_snapshot",
@@ -105,6 +107,86 @@ test("requires bridge authentication and returns live status through MCP", async
     const result = await resultPromise;
     assert.equal(result.isError, undefined);
     assert.deepEqual(result.structuredContent, status);
+
+    const proposalRequestPromise = new Promise<Record<string, unknown>>((resolve, reject) => {
+      modSocket?.once("message", (data, isBinary) => {
+        if (isBinary) {
+          reject(new Error("Expected a text block batch proposal"));
+          return;
+        }
+        resolve(JSON.parse(data.toString()) as Record<string, unknown>);
+      });
+    });
+    const proposalResultPromise = client.callTool({
+      name: "propose_block_batch",
+      arguments: {
+        dimension: "minecraft:overworld",
+        changes: [{ x: 1, y: 64, z: 2, blockId: "minecraft:stone" }],
+      },
+    });
+    const proposalRequest = await proposalRequestPromise;
+    assert.equal(proposalRequest.type, "block_batch_propose_request");
+    const proposalChanges = [{ x: 1, y: 64, z: 2, blockId: "minecraft:stone" }];
+    const proposalResult = {
+      protocolVersion: 1,
+      type: "block_batch_propose_response",
+      requestId: proposalRequest.requestId,
+      batchId: proposalRequest.batchId,
+      dimension: "minecraft:overworld",
+      state: "awaiting_approval",
+      changeCount: 1,
+      changes: proposalChanges,
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      error: null,
+    };
+    modSocket?.send(JSON.stringify(proposalResult));
+    const proposalToolResult = await proposalResultPromise;
+    assert.equal(proposalToolResult.isError, false);
+    assert.deepEqual(proposalToolResult.structuredContent, {
+      batchId: proposalRequest.batchId,
+      dimension: "minecraft:overworld",
+      state: "awaiting_approval",
+      changeCount: 1,
+      changes: proposalChanges,
+      expiresAt: proposalResult.expiresAt,
+      error: null,
+    });
+
+    const batchStatusRequestPromise = new Promise<Record<string, unknown>>((resolve, reject) => {
+      modSocket?.once("message", (data, isBinary) => {
+        if (isBinary) {
+          reject(new Error("Expected a text block batch status request"));
+          return;
+        }
+        resolve(JSON.parse(data.toString()) as Record<string, unknown>);
+      });
+    });
+    const batchStatusResultPromise = client.callTool({
+      name: "get_block_batch_status",
+      arguments: { batchId: proposalRequest.batchId },
+    });
+    const batchStatusRequest = await batchStatusRequestPromise;
+    assert.equal(batchStatusRequest.type, "block_batch_status_request");
+    const batchStatusResult = {
+      protocolVersion: 1,
+      type: "block_batch_status_response",
+      requestId: batchStatusRequest.requestId,
+      batchId: proposalRequest.batchId,
+      state: "awaiting_approval",
+      appliedCount: 0,
+      error: null,
+      expiresAt: proposalResult.expiresAt,
+    };
+    modSocket?.send(JSON.stringify(batchStatusResult));
+    const batchStatusToolResult = await batchStatusResultPromise;
+    assert.equal(batchStatusToolResult.isError, false);
+    assert.deepEqual(batchStatusToolResult.structuredContent, {
+      batchId: proposalRequest.batchId,
+      state: "awaiting_approval",
+      appliedCount: 0,
+      error: null,
+      expiresAt: proposalResult.expiresAt,
+    });
   } finally {
     if (client) {
       await client.close();

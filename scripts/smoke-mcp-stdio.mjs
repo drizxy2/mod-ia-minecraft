@@ -25,6 +25,8 @@ try {
     "get_player_state",
     "get_player_inventory",
     "get_block_state",
+    "propose_block_batch",
+    "get_block_batch_status",
     "get_player_region",
     "get_recipe_snapshot",
     "get_quest_snapshot",
@@ -48,7 +50,7 @@ try {
       typeof item.text === "string",
   );
   assert.ok(text && "text" in text && text.text.includes("not connected"));
-  console.log("PASS: stdio MCP lists all read-only tools and reports the absent mod without fake data.");
+  console.log("PASS: stdio MCP lists its tools and reports the absent mod without fake data.");
 } finally {
   await client.close();
 }

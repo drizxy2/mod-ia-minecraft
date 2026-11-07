@@ -365,6 +365,56 @@ KubeJS/CraftTweaker e não infere a origem de nenhuma alteração.
 `too_many_recipes`, `response_too_large` ou `recipe_data_unavailable`. Uma lista
 vazia é uma resposta válida quando não há receitas ativas.
 
+## Proposta limitada de alterações de blocos
+
+`propose_block_batch` envia uma proposta de 1 a 8 blocos. Ela não altera o
+mundo. O servidor valida dimensão, coordenadas, altura, registro dos blocos,
+posições duplicadas, existência de chunk carregado e blocos com entidade. Não
+solicita carregamento de chunks. O ID do lote é gerado pelo MCP; propostas
+pendentes expiram após dois minutos e a resposta contém uma prévia do destino:
+
+```json
+{
+  "protocolVersion": 1,
+  "type": "block_batch_propose_request",
+  "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
+  "batchId": "75e38469-6168-40cc-9bb4-7b04d9606168",
+  "dimension": "minecraft:overworld",
+  "changes": [
+    { "x": 1, "y": 64, "z": 2, "blockId": "minecraft:stone" }
+  ]
+}
+```
+
+Uma resposta bem-sucedida informa `state: "awaiting_approval"`, a lista de
+alterações e `expiresAt`; rejeições usam `state: "rejected"`, lista vazia e um
+erro explícito. Erros incluem dimensão inexistente, altura/coordenadas
+inválidas, chunk não carregado, bloco inválido/inseguro, posição duplicada e
+limite de propostas pendentes. Uma alteração que já corresponde ao estado
+atual retorna `no_change`.
+
+As escritas ficam desabilitadas por padrão em cada sessão do servidor. Um
+operador precisa executar `/minecraftaibridge writes enable` e, após revisar
+a proposta exibida pelo MCP, aprovar exatamente seu ID com
+`/minecraftaibridge approve <batchId>`. Ambos os comandos exigem permissão de
+operador. `writes disable` desabilita novas aprovações e rejeita lotes ainda
+pendentes. Antes de aplicar o
+lote, o mod confirma que todos os chunks seguem carregados e que todos os
+blocos de origem continuam iguais aos observados na proposta; qualquer
+divergência rejeita o lote inteiro antes da primeira escrita. A aplicação é
+verificada e seu resultado pode ser `applied`, `partially_applied`,
+`rejected` ou `expired`.
+
+`get_block_batch_status` é somente leitura. Erros de status incluem
+`writes_disabled`, `batch_expired`, `state_changed`, `chunk_not_loaded` e
+`block_update_failed`; indisponibilidade de status usa `state: "unavailable"`.
+Propostas e estado ficam apenas em memória e não sobrevivem a reinício do
+servidor. A aprovação é por lote, não uma autorização geral para o agente.
+Alterações podem disparar atualizações normais de vizinhança, e o mod não
+integra nem verifica proteções de claims de outros mods; use apenas em ambiente
+confiável após revisar a prévia. Não há execução de comandos, scripts,
+schematics, NPC ou controle do jogador.
+
 ## Resposta
 
 Mod para backend:

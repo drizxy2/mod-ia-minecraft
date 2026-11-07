@@ -12,9 +12,10 @@ npm run smoke:mcp
 .\gradlew.bat runClient
 ```
 
-`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das dez
-ferramentas somente leitura; também confirma que o MCP retorna
-indisponibilidade explícita quando o mod não está conectado.
+`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das doze
+ferramentas (dez de consulta e duas de proposta/estado de alteração de blocos);
+também confirma que o MCP retorna indisponibilidade explícita quando o mod não
+está conectado. O smoke test não aprova nem executa alterações no mundo.
 
 `inspect_schematic` é uma leitura local independente da conexão com Minecraft.
 Ao iniciar o mod no cliente físico, ele cria `<diretório da instância>/schematics`
@@ -74,7 +75,15 @@ aceitação da EULA. Não automatize aceite para uma instalação de produção.
   versão alvo e compilar o mod.
 - Não faça chamadas de rede bloqueantes no thread de tick do servidor.
 - Toda leitura do estado de jogo deve produzir snapshot no contexto seguro do
-  servidor; toda escrita futura deve ser validada no servidor.
+  servidor; toda escrita atual/futura deve ser validada no servidor.
+- O fluxo atual de blocos aceita no máximo oito mudanças por proposta, não
+  carrega chunks, começa desabilitado, exige habilitação explícita no servidor
+  e aprovação do lote por operador; desabilitar escrita cancela propostas
+  pendentes, e novas propostas expiram. As pré-condições são verificadas
+  novamente imediatamente antes da execução. Atualizações de vizinhança podem
+  afetar blocos adjacentes; proteções de claims de outros mods não são
+  verificadas. Não valide essa escrita no ATM10 nem em qualquer mundo com
+  dados do usuário.
 - Testes automatizados não devem escrever em mundos reais nem executar comandos
   do sistema.
 - Não registre tokens, payloads brutos ou nomes de jogadores.

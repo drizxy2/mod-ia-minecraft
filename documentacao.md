@@ -17,6 +17,13 @@ consultas `get_quest_snapshot` (FTB Quests opcional) e `get_recipe_snapshot`
 uma prévia limitada sem acessar ou alterar o mundo. Não há integração direta
 com modelo/provedor; MCP é a interface dos clientes.
 
+`propose_block_batch` prepara uma proposta de até oito alterações de blocos;
+`get_block_batch_status` consulta seu estado. A proposta não modifica o mundo:
+escritas começam desabilitadas em cada sessão e exigem habilitação temporária
+por operador, aprovação explícita do lote exato no Minecraft, chunks já
+carregados e revalidação das posições antes da aplicação. Propostas expiram
+após dois minutos. Essa capacidade restrita não é autonomia geral.
+
 A implementação atual já valida status do servidor, visão do mundo, estado do
 jogador, inventário, consulta pontual de bloco, inspeção local da região do
 jogador e paginação limitada de registros ativos do servidor. A prévia de
@@ -33,12 +40,12 @@ entender dependências e escolhas, enquanto o mod fornece contexto verificável
 do mundo e executa apenas ações permitidas e confirmadas.
 
 **Ainda não implementado:** entidade ou controle de NPC, inventário de
-containers/redes, inspeção abrangente de blocos/regiões, escrita em blocos,
+containers/redes, inspeção abrangente de blocos/regiões, outras ações além da
+proposta/aprovação limitada de blocos,
 coleta, crafting, farms, construções, descoberta de conteúdo de outros mods para contexto da IA,
 integração com KubeJS/CraftTweaker, integração com AE2/Refined Storage,
 planejamento de progressão, contexto persistente do agente, modos consulta/
 agente, aplicação de schematics ao mundo e execução sem jogador em single-player.
-A integração atual continua somente leitura.
 
 ### Modos de operação e contexto persistente — requisito futuro
 
@@ -442,6 +449,12 @@ retornam erro, nunca valores simulados.
   Nenhum servidor Minecraft foi iniciado para esta validação.
 - `.\gradlew.bat build --no-daemon`: compilação NeoForge passou; JAR verificado
   contém classes do mod e `META-INF/neoforge.mods.toml`.
+- Fluxo de proposta/aprovação de blocos: `npm test` passou com 22 testes,
+  incluindo schemas e roundtrip MCP/WebSocket de proposta e status; `npm run
+  build`, `npm run smoke:mcp` e `.\gradlew.bat build` passaram. Nenhum servidor
+  Minecraft foi iniciado e nenhuma alteração foi aplicada em runtime. A
+  validação in-game continua pendente; o ATM10 e seus scripts KubeJS não foram
+  iniciados nem alterados.
 - A criação client-side e o anúncio autenticado do diretório de schematics no
   mundo integrado foram compilados; a descoberta automática foi testada via
   MCP com fixture temporária. A inicialização no cliente Minecraft ainda não
@@ -592,6 +605,8 @@ retornam erro, nunca valores simulados.
   da IA.
 - Ferramentas de escrita só após política de autorização no servidor,
   confirmação, limites por operação/região e testes de idempotência/restauração.
+  O fluxo inicial de proposta de blocos já implementado é uma exceção limitada
+  com aprovação explícita por operador; não amplia autorização às futuras ações.
 - Modo agente cliente não pode contornar permissões/anti-cheat. Modo NPC exige
   mod no servidor. Nenhum desses modos está implementado ainda.
 
@@ -610,8 +625,8 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 5 | Inspeção de regiões pequenas com limites rígidos | **Concluída; caixa 5×3×5 e até 75 posições validadas no servidor limpo** |
 | 6 | Descoberta paginada do conteúdo registrado: mods, itens, blocos, tags e receitas | **Concluída; `get_registry_snapshot` validada via MCP no servidor limpo após instalar o JAR atualizado** |
 | 7 | Prévia local de schematics como dados não confiáveis, com limites rígidos | Prévia read-only validada offline; criação da pasta pelo mod no cliente implementada e compilada, runtime client pendente; sem download ou aplicação no mundo |
-| 8 | Definir autorização, confirmação, limites e recuperação antes de qualquer escrita | Obrigatória antes da etapa 9 |
-| 9 | Ações restritas, tipadas, verificadas e executadas no servidor | Planejada; bloqueada até a política da etapa 8 |
+| 8 | Definir autorização, confirmação, limites e recuperação antes de qualquer escrita | Fluxo inicial definido para propostas limitadas de blocos; controles adicionais pendentes |
+| 9 | Ações restritas, tipadas, verificadas e executadas no servidor | Proposta/aprovação de até oito blocos implementada; testes/build passam; validação in-game isolada pendente |
 | 10 | Planejar separadamente agente cliente e NPC, inclusive requisitos de servidor | Planejada |
 | 11 | Validar coexistência com ATM10 e outros conjuntos representativos | Fase final; pendente |
 | 12 | Implementar UI quando disponivel em onde ela esta sendo executada, por exemplo, pelo VS code usando a janela agents, a consulta retorna um menu interativo com opções de ações e informações do mundo, se usado o claude, verificar a disponibilidade de uma UI interativa dentro do claude, se não houver, retornar uma resposta textual com as opções de ações e informações do mundo se nao houver, retornar uma pergunta de esclarecimento se prefere que abra uma janela no navegador 
