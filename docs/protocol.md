@@ -300,6 +300,63 @@ leitura, paginada e não altera o mundo. A descoberta de tags fica exposta em
 `kind: "tags"` e a estrutura continua pronta para ampliar consultas mais
 detalhadas sem quebrar o contrato.
 
+## Snapshot de quests e progresso FTB Quests
+
+`quest_snapshot_request` lê a API pública do FTB Quests no servidor lógico. A
+integração é opcional; sem FTB Quests, retorna `quests_unavailable`. A consulta
+exige um jogador online. Se houver vários jogadores, `playerName` é obrigatório.
+O progresso retornado pertence à equipe FTB do jogador (`progressScope` é
+`ftb_team`); a ferramenta não cria dados para jogadores sem equipe.
+
+Exemplo de requisição:
+
+```json
+{
+  "protocolVersion": 1,
+  "type": "quest_snapshot_request",
+  "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
+  "playerName": "Steve",
+  "page": 0,
+  "pageSize": 10
+}
+```
+
+Uma resposta bem-sucedida contém somente IDs de quests/capítulos, IDs de
+dependências, status (`not_started`, `started` ou `completed`), quantidade
+mínima de dependências exigidas e indicação de quest opcional. Títulos,
+descrições, recompensas e nomes de jogadores não são retornados. Cada página
+contém até 10 quests e até 16 dependências por quest; truncamento de
+dependências é indicado explicitamente. O total é limitado a 10.000 quests.
+
+`error` pode ser `server_unavailable`, `quests_unavailable`,
+`no_players_online`, `player_name_required`, `player_not_found`,
+`player_progress_unavailable`, `page_out_of_range`,
+`integration_incompatible`, `too_many_quests` ou `response_too_large`.
+Nenhum caminho de escrita, claim de recompensa ou leitura de arquivos de mundo
+faz parte desta consulta.
+
+## Scripts de receitas do modpack
+
+`get_registry_snapshot(kind: "recipes")` lista IDs do gerenciador de receitas
+ativo, após o carregamento do servidor. Isso não expõe ingredientes,
+resultados nem proveniência. `get_recipe_snapshot` consulta esse mesmo
+`RecipeManager` na thread do servidor e retorna páginas de até cinco receitas,
+ordenadas por ID. Para cada receita, inclui até 16 ingredientes, até 16 itens
+alternativos por ingrediente e um `displayResult` baseado em
+`Recipe.getResultItem`; limites atingidos são indicados por
+`ingredientsTruncated` e `alternativesTruncated`.
+
+Os itens são representados apenas por ID e quantidade. Componentes/NBT,
+condições específicas de tipos customizados e resultados montados
+dinamicamente não são representados; `displayResult` é uma prévia da API da
+receita, não garantia do resultado de toda montagem. Receitas sem prévia de
+resultado usam `displayResult: null`. A consulta não lê nem executa scripts
+KubeJS/CraftTweaker e não infere a origem de nenhuma alteração.
+
+`error` pode ser `server_unavailable`, `page_out_of_range`,
+`too_many_recipes`, `response_too_large` ou `recipe_data_unavailable`. Uma lista
+vazia é uma resposta válida quando não há receitas ativas.
+
 ## Resposta
 
 Mod para backend:

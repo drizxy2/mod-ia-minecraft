@@ -70,6 +70,13 @@ online (e nome quando há mais de um). A consulta de inventário lista itens e
 quantidades, sem componentes/NBT; `get_block_state` consulta uma coordenada
 explícita sem carregar chunks; `get_player_region` consulta até 75 posições
 numa caixa 5×3×5 ao redor do jogador selecionado, também sem carregar chunks.
-`get_registry_snapshot` lista conteúdo registrado em páginas limitadas.
+`get_registry_snapshot` lista conteúdo registrado em páginas limitadas;
+`get_recipe_snapshot` consulta ingredientes e resultado de exibição das receitas
+ativas no `RecipeManager`, também de forma paginada.
+Quando a mensagem do usuário contém “Minecraft”, as instruções do workspace
+orientam o Copilot a consultar primeiro `minecraft_status` e depois chamar
+somente as ferramentas necessárias ao pedido. Isso é acionamento pelo agente,
+não uma função de gatilho do protocolo MCP; o servidor ainda precisa estar
+iniciado e selecionado em **Select Tools**.
 Sem mod/servidor ou com token diferente, as
 ferramentas retornam erro explícito, não estado fictício.

@@ -17,7 +17,11 @@
     { "$ref": "#/$defs/playerRegionRequest" },
     { "$ref": "#/$defs/playerRegionResponse" },
     { "$ref": "#/$defs/registrySnapshotRequest" },
-    { "$ref": "#/$defs/registrySnapshotResponse" }
+    { "$ref": "#/$defs/registrySnapshotResponse" },
+    { "$ref": "#/$defs/questSnapshotRequest" },
+    { "$ref": "#/$defs/questSnapshotResponse" },
+    { "$ref": "#/$defs/recipeSnapshotRequest" },
+    { "$ref": "#/$defs/recipeSnapshotResponse" }
   ],
   "$defs": {
     "serverHello": {
@@ -246,6 +250,196 @@
           "enum": ["server_unavailable", "invalid_kind", "page_out_of_range", null]
         },
         "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "questSnapshotRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "page", "pageSize"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "quest_snapshot_request" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "playerName": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,16}$" },
+        "page": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "pageSize": { "type": "integer", "minimum": 1, "maximum": 10 }
+      }
+    },
+    "questSnapshotResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "snapshot", "error", "observedAt"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "quest_snapshot_response" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "snapshot": {
+          "anyOf": [
+            { "$ref": "#/$defs/questSnapshot" },
+            { "type": "null" }
+          ]
+        },
+        "error": {
+          "enum": [
+            "server_unavailable",
+            "quests_unavailable",
+            "no_players_online",
+            "player_name_required",
+            "player_not_found",
+            "player_progress_unavailable",
+            "page_out_of_range",
+            "integration_incompatible",
+            "too_many_quests",
+            "response_too_large",
+            null
+          ]
+        },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "questSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["page", "pageSize", "total", "progressScope", "entries", "observedAt"],
+      "properties": {
+        "page": { "type": "integer", "minimum": 0 },
+        "pageSize": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "total": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "progressScope": { "const": "ftb_team" },
+        "entries": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/questEntry" }
+        },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "questEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "questId",
+        "chapterId",
+        "status",
+        "dependencyIds",
+        "dependenciesTruncated",
+        "requiredDependencies",
+        "optional"
+      ],
+      "properties": {
+        "questId": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "chapterId": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 20 },
+            { "type": "null" }
+          ]
+        },
+        "status": { "enum": ["not_started", "started", "completed"] },
+        "dependencyIds": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "minLength": 1, "maxLength": 20 }
+        },
+        "dependenciesTruncated": { "type": "boolean" },
+        "requiredDependencies": { "type": "integer", "minimum": 0 },
+        "optional": { "type": "boolean" }
+      }
+    },
+    "recipeSnapshotRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "page", "pageSize"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "recipe_snapshot_request" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "page": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "pageSize": { "type": "integer", "minimum": 1, "maximum": 5 }
+      }
+    },
+    "recipeSnapshotResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "snapshot", "error", "observedAt"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "recipe_snapshot_response" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "snapshot": {
+          "anyOf": [
+            { "$ref": "#/$defs/recipeSnapshot" },
+            { "type": "null" }
+          ]
+        },
+        "error": {
+          "enum": [
+            "server_unavailable",
+            "page_out_of_range",
+            "too_many_recipes",
+            "response_too_large",
+            "recipe_data_unavailable",
+            null
+          ]
+        },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "recipeSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["page", "pageSize", "total", "entries", "observedAt"],
+      "properties": {
+        "page": { "type": "integer", "minimum": 0 },
+        "pageSize": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "total": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "entries": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/recipeEntry" }
+        },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "recipeEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recipeId", "ingredients", "ingredientsTruncated", "displayResult"],
+      "properties": {
+        "recipeId": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "ingredients": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/recipeIngredient" }
+        },
+        "ingredientsTruncated": { "type": "boolean" },
+        "displayResult": {
+          "anyOf": [
+            { "$ref": "#/$defs/itemStackSnapshot" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "recipeIngredient": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alternatives", "alternativesTruncated"],
+      "properties": {
+        "alternatives": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/itemStackSnapshot" }
+        },
+        "alternativesTruncated": { "type": "boolean" }
+      }
+    },
+    "itemStackSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "count"],
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "count": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
       }
     },
     "registryEntry": {

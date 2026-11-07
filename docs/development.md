@@ -12,7 +12,7 @@ npm run smoke:mcp
 .\gradlew.bat runClient
 ```
 
-`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das sete
+`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das nove
 ferramentas somente leitura; também confirma que o MCP retorna
 indisponibilidade explícita quando o mod não está conectado.
 
@@ -35,6 +35,13 @@ aceitação da EULA. Não automatize aceite para uma instalação de produção.
 - Execute testes automatizados sempre. Para alterações de carregamento,
   lifecycle, rede ou estado do jogo, faça também smoke test in-game na cópia
   limpa quando estiver pronta.
+- A consulta de quests é uma integração opcional com FTB Quests. Valide-a em
+  uma cópia isolada do pack/servidor, nunca iniciando ou alterando o mundo ATM10
+  do usuário. O build da integração não comprova compatibilidade em runtime.
+- `get_recipe_snapshot` lê somente o `RecipeManager` ativo na thread do servidor.
+  Não inicie um pack para validar a consulta se isso executar scripts KubeJS ou
+  CraftTweaker proibidos para a tarefa; registre separadamente qualquer teste
+  limitado a build ou contrato MCP.
 - Esses testes não substituem a etapa final de compatibilidade. Antes de
   declarar release compatível, testar ambientes NeoForge representativos,
   incluindo o ATM10 identificado e outros conjuntos de mods relevantes.

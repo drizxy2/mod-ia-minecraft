@@ -5,6 +5,8 @@ import {
   blockPropertySchema,
   inventoryItemSchema,
   playerRegionSchema,
+  questSnapshotSchema,
+  recipeSnapshotSchema,
 } from "./bridge/protocol.js";
 
 export function createMcpServer(bridgeState: BridgeState): McpServer {
@@ -276,6 +278,102 @@ export function createMcpServer(bridgeState: BridgeState): McpServer {
         const message = error instanceof Error ? error.message : "Unknown bridge error";
         return {
           content: [{ type: "text", text: `Minecraft player region unavailable: ${message}` }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_recipe_snapshot",
+    {
+      title: "Minecraft effective recipe snapshot",
+      description:
+        "Returns a bounded page of recipes from the active server RecipeManager, with item-ID ingredient alternatives and the recipe's display-result preview. It does not read pack scripts, include item components, or infer recipe provenance.",
+      inputSchema: {
+        page: z.number().int().nonnegative().max(1_000_000).default(0),
+        pageSize: z.number().int().positive().max(5).default(2),
+      },
+      outputSchema: {
+        snapshot: recipeSnapshotSchema.nullable(),
+        error: z
+          .enum([
+            "server_unavailable",
+            "page_out_of_range",
+            "too_many_recipes",
+            "response_too_large",
+            "recipe_data_unavailable",
+          ])
+          .nullable(),
+        observedAt: z.string().datetime({ offset: true }),
+      },
+    },
+    async ({ page = 0, pageSize = 2 }) => {
+      try {
+        const result = await bridgeState.requestRecipeSnapshot(page, pageSize);
+        const text = result.error
+          ? `Minecraft recipe snapshot unavailable: ${result.error}`
+          : JSON.stringify(result.snapshot);
+        return {
+          content: [{ type: "text", text }],
+          structuredContent: result,
+          isError: result.error !== null,
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown bridge error";
+        return {
+          content: [{ type: "text", text: `Minecraft recipe snapshot unavailable: ${message}` }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_quest_snapshot",
+    {
+      title: "Minecraft quest progress snapshot",
+      description:
+        "Returns a bounded page of FTB Quests IDs, dependency IDs, and read-only team progress for an online player. Quest descriptions and reward text are intentionally omitted.",
+      inputSchema: {
+        playerName: z.string().regex(/^[A-Za-z0-9_]{1,16}$/).optional(),
+        page: z.number().int().nonnegative().max(1_000_000).default(0),
+        pageSize: z.number().int().positive().max(10).default(10),
+      },
+      outputSchema: {
+        snapshot: questSnapshotSchema.nullable(),
+        error: z
+          .enum([
+            "server_unavailable",
+            "quests_unavailable",
+            "no_players_online",
+            "player_name_required",
+            "player_not_found",
+            "player_progress_unavailable",
+            "page_out_of_range",
+            "integration_incompatible",
+            "too_many_quests",
+            "response_too_large",
+          ])
+          .nullable(),
+        observedAt: z.string().datetime({ offset: true }),
+      },
+    },
+    async ({ playerName, page = 0, pageSize = 10 }) => {
+      try {
+        const result = await bridgeState.requestQuestSnapshot(playerName, page, pageSize);
+        const text = result.error
+          ? `Minecraft quest snapshot unavailable: ${result.error}`
+          : JSON.stringify(result.snapshot);
+        return {
+          content: [{ type: "text", text }],
+          structuredContent: result,
+          isError: result.error !== null,
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown bridge error";
+        return {
+          content: [{ type: "text", text: `Minecraft quest snapshot unavailable: ${message}` }],
           isError: true,
         };
       }

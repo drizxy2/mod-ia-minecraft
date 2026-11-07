@@ -8,6 +8,8 @@ import {
   playerInventoryRequestSchema,
   playerRegionRequestSchema,
   registrySnapshotRequestSchema,
+  questSnapshotRequestSchema,
+  recipeSnapshotRequestSchema,
   statusRequestSchema,
   worldInfoRequestSchema,
   type MinecraftStatus,
@@ -18,6 +20,8 @@ import {
   type WorldInfo,
   type BridgeMessage,
   type RegistrySnapshot,
+  type QuestSnapshot,
+  type RecipeSnapshot,
   type ServerHello,
 } from "./protocol.js";
 
@@ -29,7 +33,9 @@ type PendingRequest = {
     | "player_inventory_response"
     | "block_state_response"
     | "player_region_response"
-    | "registry_snapshot_response";
+    | "registry_snapshot_response"
+    | "quest_snapshot_response"
+    | "recipe_snapshot_response";
   label: string;
   resolve: (message: BridgeMessage) => void;
   reject: (error: Error) => void;
@@ -247,6 +253,81 @@ export class BridgeState {
     return this.request(request, "registry_snapshot_response", "registry snapshot", (message) => {
       if (message.type !== "registry_snapshot_response") {
         throw new Error("Unexpected Minecraft registry snapshot response");
+      }
+      return {
+        snapshot: message.snapshot,
+        error: message.error,
+        observedAt: message.observedAt,
+      };
+    }, timeoutMs);
+  }
+
+  requestQuestSnapshot(
+    playerName: string | undefined,
+    page = 0,
+    pageSize = 10,
+    timeoutMs = 10_000,
+  ): Promise<{
+    snapshot: QuestSnapshot | null;
+    error:
+      | "server_unavailable"
+      | "quests_unavailable"
+      | "no_players_online"
+      | "player_name_required"
+      | "player_not_found"
+      | "player_progress_unavailable"
+      | "page_out_of_range"
+      | "integration_incompatible"
+      | "too_many_quests"
+      | "response_too_large"
+      | null;
+    observedAt: string;
+  }> {
+    const request = questSnapshotRequestSchema.parse({
+      protocolVersion: PROTOCOL_VERSION,
+      type: "quest_snapshot_request",
+      requestId: randomUUID(),
+      ...(playerName === undefined ? {} : { playerName }),
+      page,
+      pageSize,
+    });
+    return this.request(request, "quest_snapshot_response", "quest snapshot", (message) => {
+      if (message.type !== "quest_snapshot_response") {
+        throw new Error("Unexpected Minecraft quest snapshot response");
+      }
+      return {
+        snapshot: message.snapshot,
+        error: message.error,
+        observedAt: message.observedAt,
+      };
+    }, timeoutMs);
+  }
+
+  requestRecipeSnapshot(
+    page = 0,
+    pageSize = 2,
+    timeoutMs = 5_000,
+  ): Promise<{
+    snapshot: RecipeSnapshot | null;
+    error:
+      | "server_unavailable"
+      | "page_out_of_range"
+      | "too_many_recipes"
+      | "response_too_large"
+      | "recipe_data_unavailable"
+      | null;
+    observedAt: string;
+  }> {
+    const request = recipeSnapshotRequestSchema.parse({
+      protocolVersion: PROTOCOL_VERSION,
+      type: "recipe_snapshot_request",
+      requestId: randomUUID(),
+      page,
+      pageSize,
+    });
+    return this.request(request, "recipe_snapshot_response", "recipe snapshot", (message) => {
+      if (message.type !== "recipe_snapshot_response") {
+        throw new Error("Unexpected Minecraft recipe snapshot response");
       }
       return {
         snapshot: message.snapshot,

@@ -10,12 +10,16 @@ Conectar clientes compatíveis com MCP (inicialmente VS Code/Copilot) a um
 servidor Minecraft NeoForge por uma ponte local. As ferramentas MCP
 `minecraft_status`, `get_world_info`, `get_player_state`,
 `get_player_inventory`, `get_block_state`, `get_player_region` e
-`get_registry_snapshot` fazem consultas somente leitura ao servidor. Não há
+`get_registry_snapshot` fazem consultas somente leitura ao servidor. As
+consultas `get_quest_snapshot` (FTB Quests opcional) e `get_recipe_snapshot`
+(receitas do `RecipeManager` ativo) também são somente leitura. Não há
 integração direta com modelo/provedor; MCP é a interface dos clientes.
 
 A implementação atual já valida status do servidor, visão do mundo, estado do
 jogador, inventário, consulta pontual de bloco, inspeção local da região do
-jogador e paginação limitada de registros ativos do servidor.
+jogador e paginação limitada de registros ativos do servidor. A integração
+As consultas FTB Quests e receitas têm cobertura de contrato MCP e compilam,
+mas ainda aguardam validação em runtime ATM10.
 
 **Objetivo de longo prazo:** um sistema em que uma IA possa ajudar a planejar e,
 com autorização, executar progressões extensas em modpacks. A interação poderá
@@ -186,6 +190,37 @@ O ambiente começou com Java 17 e sem Gradle global. O Gradle Wrapper e o
 resolvedor Foojay provisionaram Gradle 9.2.1 e toolchain Java 21; o build
 Gradle passou. Para outra versão do ATM10, verificar o manifesto antes de
 alterar versões no `gradle.properties`.
+
+### Investigação ATM10: quests e scripts de receitas
+
+Inspeção somente de configuração e metadados da instância local ATM10 5.4
+(Minecraft 1.21.1 / NeoForge 21.1.215) identificou FTB Quests 2101.1.19 e
+KubeJS 2101.7.2-build.348. CraftTweaker não está instalado nessa instância.
+As definições de quests estão na configuração do pack; nenhum arquivo de quest,
+script, save ou mundo foi copiado ou alterado. O conteúdo customizado do pack
+tem restrições de redistribuição, portanto não deve ser incluído neste repositório.
+
+O JAR ATM10 local do FTB Quests 2101.1.19 expõe as assinaturas usadas:
+`FTBQuestsAPI.api()`, `QuestFile.getTeamData(Player)`,
+`QuestFile.forAllQuests(Consumer)`, `TeamData.isStarted/isCompleted` e os
+métodos públicos de IDs/dependências de quests. A consulta estática das
+assinaturas não comprova o comportamento em runtime. `get_quest_snapshot` usa
+essa integração opcional na thread do servidor e retorna somente IDs,
+dependências e status de progresso da equipe; não retorna texto de quests,
+recompensas ou nomes. A ausência do mod, equipe, jogador ou API esperada produz
+erro explícito.
+
+KubeJS e sistemas equivalentes modificam receitas antes da consulta ao
+gerenciador ativo. Além dos IDs de `get_registry_snapshot(kind=recipes)`,
+`get_recipe_snapshot` agora expõe páginas de ingredientes alternativos e uma
+prévia de resultado obtidas da API `Recipe` do `RecipeManager`. A resposta
+limita ingredientes/alternativas e sinaliza truncamentos; não representa
+componentes, condições específicas ou resultados dinâmicos e não identifica
+proveniência. A ponte não lê nem executa scripts do pack. CraftTweaker não foi
+validado porque não está presente no conjunto observado. Não foi feito teste
+ATM10 em runtime: iniciar a cópia executaria os scripts KubeJS presentes, o que
+está fora dos limites desta tarefa. O mundo ATM10 original não foi iniciado ou
+alterado.
 
 ## Estratégia de desenvolvimento e compatibilidade
 
@@ -501,6 +536,18 @@ retornam erro, nunca valores simulados.
   EULA sem aceitá-la, e só inicia o servidor isolado. O diretório de teste tem
   `server-ip=127.0.0.1`. `run.bat` delega ao script para não usar o Java 17 do
   PATH; a inicialização real confirmou Java 21 e o carregamento do mod.
+- Implementação das consultas FTB Quests e receitas (2026-11-06): o JAR local
+  FTB Quests 2101.1.19 foi inspecionado sem iniciar ATM10; as assinaturas
+  públicas usadas por `get_quest_snapshot` estão presentes. Isso não comprova
+  funcionamento em runtime. `get_recipe_snapshot` lê páginas limitadas do
+  `RecipeManager` ativo, representa alternativas por IDs/quantidades e
+  identifica o resultado como prévia de exibição; não lê scripts nem infere
+  proveniência. `npm test` passou (16 testes), `npm run build`,
+  `npm run smoke:mcp` e `.\gradlew.bat build --no-daemon` passaram. A validação
+  Ajv 2020 aceitou exemplos de request/response e rejeitou `pageSize` acima do
+  limite. A validação em runtime ATM10 não foi feita porque iniciar uma cópia
+  executaria scripts KubeJS presentes no pack, proibidos nesta tarefa. A
+  instalação e os mundos ATM10 originais permaneceram sem alterações.
 
 ## Regras para próximos desenvolvedores/agentes
 
@@ -539,6 +586,7 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 10 | Planejar separadamente agente cliente e NPC, inclusive requisitos de servidor | Planejada |
 | 11 | Validar coexistência com ATM10 e outros conjuntos representativos | Fase final; pendente |
 | 12 | Implementar UI quando disponivel em onde ela esta sendo executada, por exemplo, pelo VS code usando a janela agents, a consulta retorna um menu interativo com opções de ações e informações do mundo, se usado o claude, verificar a disponibilidade de uma UI interativa dentro do claude, se não houver, retornar uma resposta textual com as opções de ações e informações do mundo se nao houver, retornar uma pergunta de esclarecimento se prefere que abra uma janela no navegador 
+| 13 | Consultar progresso de quests FTB sem escrita e receitas efetivas do servidor | Contratos e implementações read-only concluídos; validação runtime ATM10 pendente |
 
 
 ### Etapa 4 concluída: inspeção de um bloco

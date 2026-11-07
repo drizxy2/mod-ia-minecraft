@@ -8,8 +8,8 @@
 - **Ponte WebSocket:** canal local autenticado que escuta somente em loopback.
 - **Mod NeoForge:** inicia/conecta o WebSocket no ciclo de vida do servidor e
   responde usando um snapshot atualizado no tick do servidor.
-- O MCP expõe `minecraft_status`, `get_world_info`, `get_player_state`,
-  `get_player_inventory`, `get_block_state` e `get_player_region`. Dimensões,
+- O MCP expõe consultas de status, mundo, jogador, inventário, bloco, região,
+  registros e, quando FTB Quests está disponível, progresso de quests. Dimensões,
   jogadores e slots ocupados do inventário são copiados para snapshots
   imutáveis no tick; o listener WebSocket não consulta entidades, níveis ou
   inventários diretamente.
@@ -25,6 +25,16 @@
   servidor uma caixa 5×3×5 (até 75 blocos) em torno de sua posição atual. Cada
   resultado é serializado antes de responder; chunks ausentes são marcados sem
   carregá-los e respostas acima de 8 KiB são truncadas explicitamente.
+- `get_quest_snapshot` usa a API pública opcional do FTB Quests na thread do
+  servidor. Seleciona um jogador online, consulta o progresso compartilhado da
+  equipe sem criar dados e retorna páginas limitadas de IDs, dependências e
+  estado de conclusão. Não retorna títulos, descrições, recompensas ou nomes
+  de jogadores; ausência de FTB Quests e APIs incompatíveis são erros explícitos.
+- `get_recipe_snapshot` consulta na thread do servidor páginas limitadas das
+  receitas presentes no `RecipeManager` ativo. Expõe alternativas de itens por
+  ID/quantidade e o resultado de exibição da receita; truncamentos e erros são
+  explícitos. Componentes de itens, condições específicas de receitas e saídas
+  calculadas dinamicamente não são representados.
 
 ## Responsabilidade sobre o mundo
 
@@ -34,18 +44,22 @@ físico remoto. O código de rede só lê snapshots seguros e não modifica o mu
 Qualquer futura alteração deverá ser enfileirada para o servidor lógico,
 validada novamente pelo mod e submetida às permissões do servidor.
 
-Para conteúdo de outros mods, a fonte de verdade futura é o registro do servidor
-ativo (IDs/versões, blocos, itens, tags e receitas), consultado por ferramentas
-paginadas e limitadas. Não inferir disponibilidade ou mecânica apenas pelo nome
-do mod e não enviar o registro inteiro ao modelo.
+Para conteúdo de outros mods, a fonte de verdade é o registro e o
+`RecipeManager` do servidor ativo, consultados por ferramentas paginadas e
+limitadas. A ferramenta de receitas descreve apenas ingredientes expostos pela
+API `Recipe` e o resultado de exibição; não garante semântica completa de
+receitas customizadas ou resultados dinâmicos. Não inferir proveniência nem
+disponibilidade/mecânica apenas pelo nome do mod e não enviar o registro inteiro
+ao modelo.
 
 O objetivo de longo prazo é um NPC controlado por IA capaz de realizar
 progressões complexas em modpacks, usando a ATM Star do ATM10 como cenário-alvo.
 Isso exige contexto verificável sobre quests, receitas alteradas por
 KubeJS/CraftTweaker e inventários/redes de autocrafting AE2/Refined Storage.
-O registro ativo e o estado observado devem prevalecer sobre memória do modelo;
-scripts podem ajudar a explicar regras, mas não devem ser executados como
-instruções da IA nem substituir a validação do comportamento no servidor.
+O registro ativo e o estado observado devem prevalecer sobre memória do modelo.
+Scripts de KubeJS/CraftTweaker são código do pack não confiável: não são lidos
+nem executados pela ponte. Mudanças efetivas podem aparecer no gerenciador
+ativo, mas a API consultada não identifica qual script originou uma alteração.
 
 Essa capacidade deve ser separada em descoberta de contexto, planejamento de
 etapas e execução autorizada pelo servidor. O planejador precisa acompanhar

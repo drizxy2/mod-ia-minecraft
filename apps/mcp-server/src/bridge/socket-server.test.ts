@@ -66,6 +66,8 @@ test("requires bridge authentication and returns live status through MCP", async
         "get_player_inventory",
         "get_block_state",
         "get_player_region",
+        "get_recipe_snapshot",
+        "get_quest_snapshot",
         "get_registry_snapshot",
       ],
     );
@@ -114,7 +116,7 @@ test("requires bridge authentication and returns live status through MCP", async
   }
 });
 
-test("returns read-only world, player, block, region, inventory, and registry snapshots through MCP", async () => {
+test("returns read-only world, player, block, region, inventory, registry, quest, and recipe snapshots through MCP", async () => {
   const bridge = await startBridgeSocketServer(TOKEN, 0);
   const modSocket = new WebSocket(`ws://127.0.0.1:${bridge.port}`, {
     headers: { Authorization: "Bearer " + TOKEN },
@@ -359,6 +361,115 @@ test("returns read-only world, player, block, region, inventory, and registry sn
     const registryResult = await registryResultPromise;
     assert.equal(registryResult.isError, false);
     assert.deepEqual(registryResult.structuredContent, registryResultData);
+
+    const questRequestPromise = takeRequest();
+    const questResultPromise = client.callTool({
+      name: "get_quest_snapshot",
+      arguments: { playerName: "Steve", page: 0, pageSize: 10 },
+    });
+    const questRequest = await questRequestPromise;
+    assert.equal(questRequest.type, "quest_snapshot_request");
+    assert.equal(questRequest.playerName, "Steve");
+    assert.equal(questRequest.page, 0);
+    assert.equal(questRequest.pageSize, 10);
+    const questResultData = {
+      snapshot: {
+        page: 0,
+        pageSize: 10,
+        total: 1,
+        progressScope: "ftb_team",
+        entries: [
+          {
+            questId: "1234",
+            chapterId: "42",
+            status: "started",
+            dependencyIds: ["1233"],
+            dependenciesTruncated: false,
+            requiredDependencies: 1,
+            optional: false,
+          },
+        ],
+        observedAt: new Date().toISOString(),
+      },
+      error: null,
+      observedAt: new Date().toISOString(),
+    };
+    modSocket.send(
+      JSON.stringify({
+        protocolVersion: 1,
+        type: "quest_snapshot_response",
+        requestId: questRequest.requestId,
+        ...questResultData,
+      }),
+    );
+    const questResult = await questResultPromise;
+    assert.equal(questResult.isError, false);
+    assert.deepEqual(questResult.structuredContent, questResultData);
+
+    const recipeRequestPromise = takeRequest();
+    const recipeResultPromise = client.callTool({
+      name: "get_recipe_snapshot",
+      arguments: { page: 1, pageSize: 2 },
+    });
+    const recipeRequest = await recipeRequestPromise;
+    assert.equal(recipeRequest.type, "recipe_snapshot_request");
+    assert.equal(recipeRequest.page, 1);
+    assert.equal(recipeRequest.pageSize, 2);
+    const recipeResultData = {
+      snapshot: {
+        page: 1,
+        pageSize: 2,
+        total: 3,
+        entries: [
+          {
+            recipeId: "minecraft:stick",
+            ingredients: [
+              {
+                alternatives: [{ itemId: "minecraft:oak_planks", count: 1 }],
+                alternativesTruncated: false,
+              },
+            ],
+            ingredientsTruncated: false,
+            displayResult: { itemId: "minecraft:stick", count: 4 },
+          },
+        ],
+        observedAt: new Date().toISOString(),
+      },
+      error: null,
+      observedAt: new Date().toISOString(),
+    };
+    modSocket.send(
+      JSON.stringify({
+        protocolVersion: 1,
+        type: "recipe_snapshot_response",
+        requestId: recipeRequest.requestId,
+        ...recipeResultData,
+      }),
+    );
+    const recipeResult = await recipeResultPromise;
+    assert.equal(recipeResult.isError, false);
+    assert.deepEqual(recipeResult.structuredContent, recipeResultData);
+
+    const invalidRecipePagePromise = takeRequest();
+    const invalidRecipeResultPromise = client.callTool({
+      name: "get_recipe_snapshot",
+      arguments: { page: 1_000_000, pageSize: 5 },
+    });
+    const invalidRecipeRequest = await invalidRecipePagePromise;
+    const invalidRecipeResultData = {
+      snapshot: null,
+      error: "page_out_of_range",
+      observedAt: new Date().toISOString(),
+    };
+    modSocket.send(JSON.stringify({
+      protocolVersion: 1,
+      type: "recipe_snapshot_response",
+      requestId: invalidRecipeRequest.requestId,
+      ...invalidRecipeResultData,
+    }));
+    const invalidRecipeResult = await invalidRecipeResultPromise;
+    assert.equal(invalidRecipeResult.isError, true);
+    assert.deepEqual(invalidRecipeResult.structuredContent, invalidRecipeResultData);
   } finally {
     await client.close();
     await mcpServer.close();

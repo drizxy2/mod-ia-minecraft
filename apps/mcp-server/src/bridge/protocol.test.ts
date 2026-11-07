@@ -15,6 +15,10 @@ import {
   playerStateRequestSchema,
   registrySnapshotRequestSchema,
   registrySnapshotResponseSchema,
+  questSnapshotRequestSchema,
+  questSnapshotResponseSchema,
+  recipeSnapshotRequestSchema,
+  recipeSnapshotResponseSchema,
   statusRequestSchema,
   worldInfoSchema,
 } from "./protocol.js";
@@ -365,4 +369,130 @@ test("validates bounded registry snapshots and paginated discovery", () => {
     }).success,
     true,
   );
+});
+
+test("validates read-only paginated FTB Quests progress snapshots", () => {
+  const request = {
+    protocolVersion: 1,
+    type: "quest_snapshot_request",
+    requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
+    playerName: "Steve_1",
+    page: 0,
+    pageSize: 10,
+  };
+  assert.equal(questSnapshotRequestSchema.safeParse(request).success, true);
+  assert.equal(
+    questSnapshotRequestSchema.safeParse({ ...request, playerName: "not a player" }).success,
+    false,
+  );
+  assert.equal(
+    questSnapshotRequestSchema.safeParse({ ...request, pageSize: 11 }).success,
+    false,
+  );
+
+  const observedAt = new Date().toISOString();
+  const response = {
+    protocolVersion: 1,
+    type: "quest_snapshot_response",
+    requestId: request.requestId,
+    snapshot: {
+      page: 0,
+      pageSize: 10,
+      total: 1,
+      progressScope: "ftb_team",
+      entries: [
+        {
+          questId: "1234",
+          chapterId: "42",
+          status: "started",
+          dependencyIds: ["1233"],
+          dependenciesTruncated: false,
+          requiredDependencies: 1,
+          optional: false,
+        },
+      ],
+      observedAt,
+    },
+    error: null,
+    observedAt,
+  };
+  assert.equal(questSnapshotResponseSchema.safeParse(response).success, true);
+  assert.equal(questSnapshotResponseSchema.safeParse({
+    ...response,
+    snapshot: {
+      ...response.snapshot,
+      entries: [{ ...response.snapshot.entries[0], status: "unknown" }],
+    },
+  }).success, false);
+  assert.equal(questSnapshotResponseSchema.safeParse({
+    ...response,
+    snapshot: null,
+    error: "quests_unavailable",
+  }).success, true);
+});
+
+test("validates bounded active recipe snapshots and display previews", () => {
+  const request = {
+    protocolVersion: 1,
+    type: "recipe_snapshot_request",
+    requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
+    page: 0,
+    pageSize: 2,
+  };
+  assert.equal(recipeSnapshotRequestSchema.safeParse(request).success, true);
+  assert.equal(
+    recipeSnapshotRequestSchema.safeParse({ ...request, pageSize: 6 }).success,
+    false,
+  );
+  assert.equal(
+    recipeSnapshotRequestSchema.safeParse({ ...request, page: -1 }).success,
+    false,
+  );
+
+  const observedAt = new Date().toISOString();
+  const response = {
+    protocolVersion: 1,
+    type: "recipe_snapshot_response",
+    requestId: request.requestId,
+    snapshot: {
+      page: 0,
+      pageSize: 2,
+      total: 1,
+      entries: [
+        {
+          recipeId: "minecraft:stick",
+          ingredients: [
+            {
+              alternatives: [
+                { itemId: "minecraft:oak_planks", count: 1 },
+                { itemId: "minecraft:spruce_planks", count: 1 },
+              ],
+              alternativesTruncated: false,
+            },
+          ],
+          ingredientsTruncated: false,
+          displayResult: { itemId: "minecraft:stick", count: 4 },
+        },
+      ],
+      observedAt,
+    },
+    error: null,
+    observedAt,
+  };
+  assert.equal(recipeSnapshotResponseSchema.safeParse(response).success, true);
+  assert.equal(recipeSnapshotResponseSchema.safeParse({
+    ...response,
+    snapshot: {
+      ...response.snapshot,
+      entries: [{
+        ...response.snapshot.entries[0],
+        displayResult: { itemId: "minecraft:stick", count: 0 },
+      }],
+    },
+  }).success, false);
+  assert.equal(recipeSnapshotResponseSchema.safeParse({
+    ...response,
+    snapshot: null,
+    error: "recipe_data_unavailable",
+  }).success, true);
 });

@@ -337,6 +337,122 @@ export const registrySnapshotResponseSchema = z
   })
   .strict();
 
+export const itemStackSnapshotSchema = z
+  .object({
+    itemId: z.string().min(1).max(255),
+    count: z.number().int().positive().max(2_147_483_647),
+  })
+  .strict();
+
+export const recipeIngredientSchema = z
+  .object({
+    alternatives: z.array(itemStackSnapshotSchema).max(16),
+    alternativesTruncated: z.boolean(),
+  })
+  .strict();
+
+export const recipeEntrySchema = z
+  .object({
+    recipeId: z.string().min(1).max(255),
+    ingredients: z.array(recipeIngredientSchema).max(16),
+    ingredientsTruncated: z.boolean(),
+    displayResult: itemStackSnapshotSchema.nullable(),
+  })
+  .strict();
+
+export const recipeSnapshotSchema = z
+  .object({
+    page: z.number().int().nonnegative(),
+    pageSize: z.number().int().positive().max(5),
+    total: z.number().int().nonnegative().max(100_000),
+    entries: z.array(recipeEntrySchema).max(5),
+    observedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+export const recipeSnapshotRequestSchema = z
+  .object({
+    protocolVersion: z.literal(PROTOCOL_VERSION),
+    type: z.literal("recipe_snapshot_request"),
+    requestId: z.string().uuid(),
+    page: z.number().int().nonnegative().max(1_000_000),
+    pageSize: z.number().int().positive().max(5),
+  })
+  .strict();
+
+export const recipeSnapshotResponseSchema = z
+  .object({
+    protocolVersion: z.literal(PROTOCOL_VERSION),
+    type: z.literal("recipe_snapshot_response"),
+    requestId: z.string().uuid(),
+    snapshot: recipeSnapshotSchema.nullable(),
+    error: z.enum([
+      "server_unavailable",
+      "page_out_of_range",
+      "too_many_recipes",
+      "response_too_large",
+      "recipe_data_unavailable",
+    ]).nullable(),
+    observedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+export const questEntrySchema = z
+  .object({
+    questId: z.string().min(1).max(20),
+    chapterId: z.string().min(1).max(20).nullable(),
+    status: z.enum(["not_started", "started", "completed"]),
+    dependencyIds: z.array(z.string().min(1).max(20)).max(16),
+    dependenciesTruncated: z.boolean(),
+    requiredDependencies: z.number().int().nonnegative(),
+    optional: z.boolean(),
+  })
+  .strict();
+
+export const questSnapshotSchema = z
+  .object({
+    page: z.number().int().nonnegative(),
+    pageSize: z.number().int().positive().max(10),
+    total: z.number().int().nonnegative().max(10_000),
+    progressScope: z.literal("ftb_team"),
+    entries: z.array(questEntrySchema).max(10),
+    observedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+export const questSnapshotRequestSchema = z
+  .object({
+    protocolVersion: z.literal(PROTOCOL_VERSION),
+    type: z.literal("quest_snapshot_request"),
+    requestId: z.string().uuid(),
+    playerName: z.string().regex(/^[A-Za-z0-9_]{1,16}$/).optional(),
+    page: z.number().int().nonnegative().max(1_000_000),
+    pageSize: z.number().int().positive().max(10),
+  })
+  .strict();
+
+export const questSnapshotResponseSchema = z
+  .object({
+    protocolVersion: z.literal(PROTOCOL_VERSION),
+    type: z.literal("quest_snapshot_response"),
+    requestId: z.string().uuid(),
+    snapshot: questSnapshotSchema.nullable(),
+    error: z.enum([
+      "server_unavailable",
+      "quests_unavailable",
+      "no_players_online",
+      "player_name_required",
+      "player_not_found",
+      "player_progress_unavailable",
+      "page_out_of_range",
+      "integration_incompatible",
+      "too_many_quests",
+      "response_too_large",
+    ]).nullable(),
+    observedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
 export const bridgeMessageSchema = z.discriminatedUnion("type", [
   serverHelloSchema,
   statusResponseSchema,
@@ -346,6 +462,8 @@ export const bridgeMessageSchema = z.discriminatedUnion("type", [
   blockStateResponseSchema,
   playerRegionResponseSchema,
   registrySnapshotResponseSchema,
+  questSnapshotResponseSchema,
+  recipeSnapshotResponseSchema,
 ]);
 
 export type MinecraftStatus = z.infer<typeof minecraftStatusSchema>;
@@ -358,3 +476,5 @@ export type BlockState = z.infer<typeof blockStateSchema>;
 export type PlayerRegion = z.infer<typeof playerRegionSchema>;
 export type RegistrySnapshot = z.infer<typeof registrySnapshotSchema>;
 export type RegistryEntry = z.infer<typeof registryEntrySchema>;
+export type QuestSnapshot = z.infer<typeof questSnapshotSchema>;
+export type RecipeSnapshot = z.infer<typeof recipeSnapshotSchema>;

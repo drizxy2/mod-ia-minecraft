@@ -19,6 +19,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
 import java.lang.reflect.Method;
 import java.net.URI;
@@ -30,7 +33,9 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -39,6 +44,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 public final class MinecraftBridgeClient implements AutoCloseable {
     private static final Gson GSON = new GsonBuilder().serializeNulls().create();
@@ -52,6 +58,13 @@ public final class MinecraftBridgeClient implements AutoCloseable {
     private static final int MAX_BLOCK_PROPERTIES = 32;
     private static final int MAX_BLOCK_PROPERTY_TEXT_LENGTH = 128;
     private static final int MAX_HORIZONTAL_BLOCK_COORDINATE = 30_000_000;
+    private static final int MAX_QUEST_PAGE_SIZE = 10;
+    private static final int MAX_QUESTS = 10_000;
+    private static final int MAX_QUEST_DEPENDENCIES = 16;
+    private static final int MAX_RECIPE_PAGE_SIZE = 5;
+    private static final int MAX_RECIPE_INGREDIENTS = 16;
+    private static final int MAX_RECIPE_ALTERNATIVES = 16;
+    private static final int MAX_RECIPES = 100_000;
     private static final int MIN_TOKEN_LENGTH = 32;
     private static final Pattern REQUEST_ID_PATTERN =
             Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$");
@@ -253,6 +266,8 @@ public final class MinecraftBridgeClient implements AutoCloseable {
                 case "block_state_request" -> handleBlockStateRequest(socket, request);
                 case "player_region_request" -> handlePlayerRegionRequest(socket, request);
                 case "registry_snapshot_request" -> handleRegistrySnapshotRequest(socket, request);
+                case "quest_snapshot_request" -> handleQuestSnapshotRequest(socket, request);
+                case "recipe_snapshot_request" -> handleRecipeSnapshotRequest(socket, request);
                 default -> rejectRequest();
             }
         } catch (RuntimeException exception) {
@@ -609,6 +624,376 @@ public final class MinecraftBridgeClient implements AutoCloseable {
 
     private void sendRegistrySnapshotError(WebSocket socket, JsonObject request, String error) {
         JsonObject response = createResponseHeader("registry_snapshot_response", request);
+        response.add("snapshot", null);
+        response.addProperty("error", error);
+        response.addProperty("observedAt", Instant.now().toString());
+        sendResponse(socket, response);
+    }
+
+    private void handleRecipeSnapshotRequest(WebSocket socket, JsonObject request) {
+        Integer page = readInteger(request, "page");
+        Integer pageSize = readInteger(request, "pageSize");
+        if (request.size() != 5 || page == null || pageSize == null || page < 0
+                || page > 1_000_000 || pageSize <= 0 || pageSize > MAX_RECIPE_PAGE_SIZE) {
+            rejectRequest();
+            return;
+        }
+
+        MinecraftServer activeServer = server;
+        if (activeServer == null || closed.get()) {
+            sendRecipeSnapshotError(socket, request, "server_unavailable");
+            return;
+        }
+        try {
+            activeServer.execute(() -> inspectRecipeSnapshot(activeServer, socket, request, page, pageSize));
+        } catch (java.util.concurrent.RejectedExecutionException exception) {
+            sendRecipeSnapshotError(socket, request, "server_unavailable");
+        }
+    }
+
+    private void inspectRecipeSnapshot(
+            MinecraftServer activeServer,
+            WebSocket socket,
+            JsonObject request,
+            int page,
+            int pageSize
+    ) {
+        if (closed.get() || server != activeServer) {
+            sendRecipeSnapshotError(socket, request, "server_unavailable");
+            return;
+        }
+
+        try {
+            var activeRecipes = activeServer.getRecipeManager().getRecipes();
+            if (activeRecipes.size() > MAX_RECIPES) {
+                sendRecipeSnapshotError(socket, request, "too_many_recipes");
+                return;
+            }
+            List<RecipeHolder<?>> recipes = activeRecipes.stream()
+                    .sorted(Comparator.comparing(holder -> holder.id().toString()))
+                    .toList();
+            long pageStart = (long) page * pageSize;
+            if ((recipes.isEmpty() && page > 0) || (!recipes.isEmpty() && pageStart >= recipes.size())) {
+                sendRecipeSnapshotError(socket, request, "page_out_of_range");
+                return;
+            }
+
+            int pageEnd = (int) Math.min(pageStart + pageSize, recipes.size());
+            List<RecipeEntrySnapshot> entries = new ArrayList<>(pageEnd - (int) pageStart);
+            for (RecipeHolder<?> holder : recipes.subList((int) pageStart, pageEnd)) {
+                entries.add(snapshotRecipe(activeServer, holder));
+            }
+
+            String observedAt = Instant.now().toString();
+            JsonObject response = createResponseHeader("recipe_snapshot_response", request);
+            response.add("snapshot", GSON.toJsonTree(new RecipeSnapshot(
+                    page, pageSize, recipes.size(), entries, observedAt
+            )));
+            response.add("error", null);
+            response.addProperty("observedAt", observedAt);
+            if (GSON.toJson(response).length() > MAX_MESSAGE_CHARS) {
+                sendRecipeSnapshotError(socket, request, "response_too_large");
+                return;
+            }
+            sendResponse(socket, response);
+        } catch (RuntimeException | LinkageError exception) {
+            MinecraftAIBridge.LOGGER.warn(
+                    "Recipe snapshot is unavailable for API type {}.",
+                    exception.getClass().getSimpleName()
+            );
+            sendRecipeSnapshotError(socket, request, "recipe_data_unavailable");
+        }
+    }
+
+    private static RecipeEntrySnapshot snapshotRecipe(MinecraftServer activeServer, RecipeHolder<?> holder) {
+        Recipe<?> recipe = holder.value();
+        List<Ingredient> recipeIngredients = recipe.getIngredients();
+        int ingredientCount = Math.min(recipeIngredients.size(), MAX_RECIPE_INGREDIENTS);
+        List<RecipeIngredientSnapshot> ingredients = new ArrayList<>(ingredientCount);
+        for (int ingredientIndex = 0; ingredientIndex < ingredientCount; ingredientIndex++) {
+            ItemStack[] matchingItems = recipeIngredients.get(ingredientIndex).getItems();
+            int alternativeCount = Math.min(matchingItems.length, MAX_RECIPE_ALTERNATIVES);
+            List<ItemStackSnapshot> alternatives = new ArrayList<>(alternativeCount);
+            for (int itemIndex = 0; itemIndex < alternativeCount; itemIndex++) {
+                ItemStack stack = matchingItems[itemIndex];
+                if (!stack.isEmpty()) {
+                    alternatives.add(snapshotItemStack(stack));
+                }
+            }
+            ingredients.add(new RecipeIngredientSnapshot(
+                    alternatives, matchingItems.length > MAX_RECIPE_ALTERNATIVES
+            ));
+        }
+
+        ItemStack result = recipe.getResultItem(activeServer.registryAccess());
+        ItemStackSnapshot displayResult = result.isEmpty() ? null : snapshotItemStack(result);
+        return new RecipeEntrySnapshot(
+                holder.id().toString(),
+                ingredients,
+                recipeIngredients.size() > MAX_RECIPE_INGREDIENTS,
+                displayResult
+        );
+    }
+
+    private static ItemStackSnapshot snapshotItemStack(ItemStack stack) {
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (itemId == null) {
+            throw new IllegalStateException("Recipe item is not registered.");
+        }
+        return new ItemStackSnapshot(itemId.toString(), stack.getCount());
+    }
+
+    private void sendRecipeSnapshotError(WebSocket socket, JsonObject request, String error) {
+        JsonObject response = createResponseHeader("recipe_snapshot_response", request);
+        response.add("snapshot", null);
+        response.addProperty("error", error);
+        response.addProperty("observedAt", Instant.now().toString());
+        sendResponse(socket, response);
+    }
+
+    private void handleQuestSnapshotRequest(WebSocket socket, JsonObject request) {
+        String playerName = null;
+        if (request.has("playerName")) {
+            if (!request.get("playerName").isJsonPrimitive()
+                    || !request.get("playerName").getAsJsonPrimitive().isString()) {
+                rejectRequest();
+                return;
+            }
+            playerName = request.get("playerName").getAsString();
+            if (!PLAYER_NAME_PATTERN.matcher(playerName).matches()) {
+                rejectRequest();
+                return;
+            }
+        }
+        Integer page = readInteger(request, "page");
+        Integer pageSize = readInteger(request, "pageSize");
+        if (page == null || pageSize == null || page < 0 || page > 1_000_000
+                || pageSize <= 0 || pageSize > MAX_QUEST_PAGE_SIZE
+                || request.size() != (playerName == null ? 5 : 6)) {
+            rejectRequest();
+            return;
+        }
+
+        MinecraftServer activeServer = server;
+        if (activeServer == null || closed.get()) {
+            sendQuestSnapshotError(socket, request, "server_unavailable");
+            return;
+        }
+        String requestedPlayerName = playerName;
+        try {
+            activeServer.execute(() -> inspectQuestSnapshot(
+                    activeServer, socket, request, requestedPlayerName, page, pageSize
+            ));
+        } catch (java.util.concurrent.RejectedExecutionException exception) {
+            sendQuestSnapshotError(socket, request, "server_unavailable");
+        }
+    }
+
+    private void inspectQuestSnapshot(
+            MinecraftServer activeServer,
+            WebSocket socket,
+            JsonObject request,
+            String playerName,
+            int page,
+            int pageSize
+    ) {
+        if (closed.get() || server != activeServer) {
+            sendQuestSnapshotError(socket, request, "server_unavailable");
+            return;
+        }
+        try {
+            Class.forName(
+                    "dev.ftb.mods.ftbquests.api.FTBQuestsAPI",
+                    false,
+                    MinecraftBridgeClient.class.getClassLoader()
+            );
+        } catch (ClassNotFoundException exception) {
+            sendQuestSnapshotError(socket, request, "quests_unavailable");
+            return;
+        } catch (LinkageError exception) {
+            MinecraftAIBridge.LOGGER.warn(
+                    "FTB Quests API classes could not be loaded ({}).",
+                    exception.getClass().getSimpleName()
+            );
+            sendQuestSnapshotError(socket, request, "integration_incompatible");
+            return;
+        }
+
+        List<ServerPlayer> players = activeServer.getPlayerList().getPlayers();
+        ServerPlayer selected = null;
+        String error = null;
+        if (players.isEmpty()) {
+            error = "no_players_online";
+        } else if (playerName == null && players.size() > 1) {
+            error = "player_name_required";
+        } else if (playerName == null) {
+            selected = players.get(0);
+        } else {
+            String requestedPlayerName = playerName;
+            selected = players.stream()
+                    .filter(player -> player.getGameProfile().getName().equalsIgnoreCase(requestedPlayerName))
+                    .findFirst()
+                    .orElse(null);
+            if (selected == null) {
+                error = "player_not_found";
+            }
+        }
+        if (selected == null) {
+            sendQuestSnapshotError(socket, request, error);
+            return;
+        }
+
+        try {
+            QuestEntries questEntries = collectQuestEntries(selected);
+            if (questEntries == null) {
+                sendQuestSnapshotError(socket, request, "player_progress_unavailable");
+                return;
+            }
+            long pageStart = (long) page * pageSize;
+            if ((questEntries.total() == 0 && page > 0)
+                    || (questEntries.total() > 0 && pageStart >= questEntries.total())) {
+                sendQuestSnapshotError(socket, request, "page_out_of_range");
+                return;
+            }
+
+            int pageEnd = (int) Math.min(pageStart + pageSize, questEntries.total());
+            List<QuestEntrySnapshot> pageEntries =
+                    questEntries.entries().subList((int) pageStart, pageEnd);
+            String observedAt = Instant.now().toString();
+            JsonObject response = createResponseHeader("quest_snapshot_response", request);
+            response.add("snapshot", GSON.toJsonTree(new QuestSnapshot(
+                    page, pageSize, questEntries.total(), "ftb_team", pageEntries, observedAt
+            )));
+            response.add("error", null);
+            response.addProperty("observedAt", observedAt);
+            if (GSON.toJson(response).length() > MAX_MESSAGE_CHARS) {
+                sendQuestSnapshotError(socket, request, "response_too_large");
+                return;
+            }
+            sendResponse(socket, response);
+        } catch (ClassNotFoundException exception) {
+            sendQuestSnapshotError(socket, request, "quests_unavailable");
+        } catch (QuestSnapshotLimitException exception) {
+            sendQuestSnapshotError(socket, request, "too_many_quests");
+        } catch (ReflectiveOperationException | LinkageError | ClassCastException | IllegalArgumentException
+                 | IllegalStateException exception) {
+            MinecraftAIBridge.LOGGER.warn(
+                    "FTB Quests read-only integration is unavailable for API type {}.",
+                    exception.getClass().getSimpleName()
+            );
+            sendQuestSnapshotError(socket, request, "integration_incompatible");
+        }
+    }
+
+    private static QuestEntries collectQuestEntries(ServerPlayer player)
+            throws ReflectiveOperationException {
+        Class<?> apiClass = Class.forName("dev.ftb.mods.ftbquests.api.FTBQuestsAPI");
+        Object api = apiClass.getMethod("api").invoke(null);
+        Class<?> apiInterface = Class.forName("dev.ftb.mods.ftbquests.api.FTBQuestsAPI$API");
+        Object questFile = apiInterface.getMethod("getQuestFile", boolean.class).invoke(api, false);
+        if (questFile == null) {
+            throw new IllegalStateException("FTB Quests server data is unavailable.");
+        }
+
+        Class<?> questFileInterface = Class.forName("dev.ftb.mods.ftbquests.api.QuestFile");
+        Object teamDataResult = questFileInterface
+                .getMethod("getTeamData", net.minecraft.world.entity.player.Player.class)
+                .invoke(questFile, player);
+        if (!(teamDataResult instanceof Optional<?> teamDataOptional) || teamDataOptional.isEmpty()) {
+            return null;
+        }
+        Object teamData = teamDataOptional.orElseThrow();
+
+        List<Object> quests = new ArrayList<>();
+        Consumer<Object> questCollector = quest -> {
+            if (quests.size() <= MAX_QUESTS) {
+                quests.add(quest);
+            }
+        };
+        questFileInterface.getMethod("forAllQuests", Consumer.class).invoke(questFile, questCollector);
+        if (quests.size() > MAX_QUESTS) {
+            throw new QuestSnapshotLimitException();
+        }
+        quests.sort(Comparator.comparingLong(quest -> readQuestId(quest)));
+
+        List<QuestEntrySnapshot> entries = new ArrayList<>(quests.size());
+        for (Object quest : quests) {
+            String questId = Long.toString(readQuestId(quest));
+            Object chapter = invokeNoArgs(quest, "getQuestChapter");
+            String chapterId = chapter == null ? null : Long.toString(readQuestId(chapter));
+            boolean completed = invokeBooleanWithObject(teamData, "isCompleted", quest);
+            boolean started = !completed && invokeBooleanWithObject(teamData, "isStarted", quest);
+            Object optionalValue = invokeNoArgs(quest, "isOptional");
+            Object requiredValue = invokeNoArgs(quest, "getMinRequiredDependencies");
+            if (!(optionalValue instanceof Boolean isOptional)
+                    || !(requiredValue instanceof Number required)
+                    || required.intValue() < 0) {
+                throw new IllegalStateException("FTB Quests returned an unsupported quest shape.");
+            }
+
+            DependencySnapshot dependencies = readQuestDependencies(quest);
+            entries.add(new QuestEntrySnapshot(
+                    questId,
+                    chapterId,
+                    completed ? "completed" : started ? "started" : "not_started",
+                    dependencies.ids(),
+                    dependencies.truncated(),
+                    required.intValue(),
+                    isOptional
+            ));
+        }
+        return new QuestEntries(entries.size(), entries);
+    }
+
+    private static DependencySnapshot readQuestDependencies(Object quest) throws ReflectiveOperationException {
+        Object value = invokeNoArgs(quest, "streamDependencies");
+        if (!(value instanceof Stream<?> stream)) {
+            throw new IllegalStateException("FTB Quests returned an unsupported dependency collection.");
+        }
+        try (stream) {
+            List<?> dependencies = stream.limit(MAX_QUEST_DEPENDENCIES + 1L).toList();
+            boolean truncated = dependencies.size() > MAX_QUEST_DEPENDENCIES;
+            List<String> ids = dependencies.stream()
+                    .limit(MAX_QUEST_DEPENDENCIES)
+                    .map(dependency -> Long.toString(readQuestId(dependency)))
+                    .toList();
+            return new DependencySnapshot(ids, truncated);
+        }
+    }
+
+    private static long readQuestId(Object questObject) {
+        try {
+            Object id = invokeNoArgs(questObject, "getId");
+            if (id instanceof Number number) {
+                return number.longValue();
+            }
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("FTB Quests returned an unsupported object ID.", exception);
+        }
+        throw new IllegalStateException("FTB Quests returned an unsupported object ID.");
+    }
+
+    private static Object invokeNoArgs(Object target, String methodName) throws ReflectiveOperationException {
+        return target.getClass().getMethod(methodName).invoke(target);
+    }
+
+    private static boolean invokeBooleanWithObject(Object target, String methodName, Object argument)
+            throws ReflectiveOperationException {
+        Method method = java.util.Arrays.stream(target.getClass().getMethods())
+                .filter(candidate -> candidate.getName().equals(methodName))
+                .filter(candidate -> candidate.getParameterCount() == 1)
+                .filter(candidate -> candidate.getParameterTypes()[0].isInstance(argument))
+                .findFirst()
+                .orElseThrow(() -> new NoSuchMethodException(methodName));
+        Object value = method.invoke(target, argument);
+        if (value instanceof Boolean result) {
+            return result;
+        }
+        throw new IllegalStateException("FTB Quests returned an unsupported progress value.");
+    }
+
+    private void sendQuestSnapshotError(WebSocket socket, JsonObject request, String error) {
+        JsonObject response = createResponseHeader("quest_snapshot_response", request);
         response.add("snapshot", null);
         response.addProperty("error", error);
         response.addProperty("observedAt", Instant.now().toString());
@@ -1036,6 +1421,62 @@ public final class MinecraftBridgeClient implements AutoCloseable {
             String label,
             int count
     ) {
+    }
+
+    private record RecipeSnapshot(
+            int page,
+            int pageSize,
+            int total,
+            List<RecipeEntrySnapshot> entries,
+            String observedAt
+    ) {
+    }
+
+    private record RecipeEntrySnapshot(
+            String recipeId,
+            List<RecipeIngredientSnapshot> ingredients,
+            boolean ingredientsTruncated,
+            ItemStackSnapshot displayResult
+    ) {
+    }
+
+    private record RecipeIngredientSnapshot(
+            List<ItemStackSnapshot> alternatives,
+            boolean alternativesTruncated
+    ) {
+    }
+
+    private record ItemStackSnapshot(String itemId, int count) {
+    }
+
+    private record QuestEntries(int total, List<QuestEntrySnapshot> entries) {
+    }
+
+    private record QuestSnapshot(
+            int page,
+            int pageSize,
+            int total,
+            String progressScope,
+            List<QuestEntrySnapshot> entries,
+            String observedAt
+    ) {
+    }
+
+    private record QuestEntrySnapshot(
+            String questId,
+            String chapterId,
+            String status,
+            List<String> dependencyIds,
+            boolean dependenciesTruncated,
+            int requiredDependencies,
+            boolean optional
+    ) {
+    }
+
+    private record DependencySnapshot(List<String> ids, boolean truncated) {
+    }
+
+    private static final class QuestSnapshotLimitException extends RuntimeException {
     }
 
     private final class BridgeListener implements WebSocket.Listener {

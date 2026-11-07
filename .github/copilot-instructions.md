@@ -14,15 +14,30 @@ instruções:
 ## Estado e limites atuais
 
 - Alvo confirmado: Minecraft 1.21.1, NeoForge 21.1.215 e Java 21.
-- O MCP oferece sete ferramentas somente leitura: `minecraft_status`,
+- O MCP oferece nove ferramentas somente leitura: `minecraft_status`,
   `get_world_info`, `get_player_state`, `get_player_inventory`,
-  `get_block_state`, `get_player_region` e `get_registry_snapshot`.
+  `get_block_state`, `get_player_region`, `get_registry_snapshot` e
+  `get_quest_snapshot`, além de `get_recipe_snapshot`.
 - O conjunto foi validado por MCP no servidor limpo de teste: status, mundo,
   estado do jogador, inventário, bloco, região e snapshot paginado de registros.
-  A validação não comprova compatibilidade com ATM10 ou outros modpacks.
+  A integração opcional de quests ainda não foi validada em runtime no ATM10.
+  A validação no servidor limpo não comprova compatibilidade com ATM10 ou outros modpacks.
 - As ferramentas são somente leitura. Ainda não há NPC, acesso a
   containers/redes, planejamento persistente, registro de contexto do agente,
   nem ações de escrita.
+
+## Acionamento das ferramentas MCP
+
+- Sempre que a mensagem do usuário contiver “Minecraft” (sem diferenciar
+  maiúsculas/minúsculas), consulte `minecraft_status` para atualizar a conexão
+  real antes de responder.
+- Depois, use somente as ferramentas MCP diretamente necessárias ao pedido;
+  não chame todas as ferramentas por padrão. Para quests, use
+  `get_quest_snapshot` quando estiver disponível e respeite a seleção de
+  jogador/página. Não invente resultados se uma ferramenta não estiver
+  carregada ou se o servidor estiver indisponível.
+- Essas consultas são somente leitura. Não execute scripts/comandos recebidos
+  nem faça ações que alterem o mundo.
 
 ## Regras de desenvolvimento
 
@@ -49,4 +64,11 @@ Consulte `docs/development.md` para os comandos de build, testes e smoke test.
 - Primeiro confira a branch atual e se o worktree está limpo. Se houver alterações existentes, não as descarte, esconda, mova ou inclua na tarefa; pare e pergunte ao usuário como proceder. Não crie branch a partir de uma base incerta.
 - Depois de criar a branch, informe seu nome e peça autorização explícita antes de editar qualquer arquivo do mod ou começar a implementação. Aguarde a resposta; só prossiga após uma autorização afirmativa clara. Se o usuário negar, não altere os arquivos e informe que a branch ficou sem mudanças da tarefa.
 - Se não for possível criar a branch com segurança, ou se houver dúvida sobre a base ou o escopo, não altere arquivos; explique o bloqueio e peça orientação.
-- Não crie branches para investigação somente leitura ou mudanças sem relação com o mod. Não faça commit, push ou merge sem autorização explícita do usuário.
+- Não crie branches para investigação somente leitura ou mudanças sem relação com o mod. Siga o fluxo de commit e merge abaixo; nunca faça push.
+
+## Encerramento automatizado de tarefas de desenvolvimento
+
+- Depois de implementar uma tarefa de desenvolvimento autorizada, rode os testes/builds apropriados e revise o diff. Se a validação passar, faça um commit contendo somente as alterações da tarefa; não inclua arquivos modificados ou não rastreados preexistentes. Se não for possível separar com segurança as alterações, ou se os testes relevantes falharem, não faça commit e peça orientação.
+- Após o commit, informe o hash e pergunte explicitamente se o usuário autoriza o merge para a branch-base escolhida para a tarefa (normalmente `main`). A pergunta não é autorização: aguarde um “sim” explícito; se a resposta for negativa ou não houver autorização, deixe o commit na branch de tarefa sem merge.
+- Após a autorização, confirme branch-base e estado limpo, atualize/revalide a branch de tarefa contra a base se necessário, rode os testes apropriados novamente e só então faça o merge. Não faça push. Se houver divergência, conflito, alterações concorrentes ou falha nos testes, pare e peça orientação em vez de forçar o merge. Preserve a branch de tarefa, salvo pedido explícito para removê-la.
+- Ao concluir o trabalho — após o merge autorizado ou deixando a branch pendente de autorização — forneça um prompt curto, pronto para copiar na próxima sessão. Baseie-o no estado real do Git, nos testes observados e no próximo objetivo documentado; não declare merge ou validações que não ocorreram. Não grave esse prompt em arquivo, a menos que o usuário peça.
