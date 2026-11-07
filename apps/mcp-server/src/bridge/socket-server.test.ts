@@ -68,6 +68,7 @@ test("requires bridge authentication and returns live status through MCP", async
         "get_player_region",
         "get_recipe_snapshot",
         "get_quest_snapshot",
+        "inspect_schematic",
         "get_registry_snapshot",
       ],
     );

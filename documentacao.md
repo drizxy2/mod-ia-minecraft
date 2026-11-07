@@ -12,14 +12,18 @@ servidor Minecraft NeoForge por uma ponte local. As ferramentas MCP
 `get_player_inventory`, `get_block_state`, `get_player_region` e
 `get_registry_snapshot` fazem consultas somente leitura ao servidor. As
 consultas `get_quest_snapshot` (FTB Quests opcional) e `get_recipe_snapshot`
-(receitas do `RecipeManager` ativo) também são somente leitura. Não há
-integração direta com modelo/provedor; MCP é a interface dos clientes.
+(receitas do `RecipeManager` ativo) também são somente leitura.
+`inspect_schematic` lê arquivos locais de um diretório configurado e retorna
+uma prévia limitada sem acessar ou alterar o mundo. Não há integração direta
+com modelo/provedor; MCP é a interface dos clientes.
 
 A implementação atual já valida status do servidor, visão do mundo, estado do
 jogador, inventário, consulta pontual de bloco, inspeção local da região do
-jogador e paginação limitada de registros ativos do servidor. A integração
-As consultas FTB Quests e receitas têm cobertura de contrato MCP e compilam,
-mas ainda aguardam validação em runtime ATM10.
+jogador e paginação limitada de registros ativos do servidor. A prévia de
+schematics foi validada offline com arquivos `.litematic`, `.schem` e `.nbt`;
+`.schematic` tem cobertura automatizada. As consultas FTB Quests e receitas têm
+cobertura de contrato MCP e compilam, mas ainda aguardam validação em runtime
+ATM10.
 
 **Objetivo de longo prazo:** um sistema em que uma IA possa ajudar a planejar e,
 com autorização, executar progressões extensas em modpacks. A interação poderá
@@ -33,8 +37,8 @@ containers/redes, inspeção abrangente de blocos/regiões, escrita em blocos,
 coleta, crafting, farms, construções, descoberta de conteúdo de outros mods para contexto da IA,
 integração com KubeJS/CraftTweaker, integração com AE2/Refined Storage,
 planejamento de progressão, contexto persistente do agente, modos consulta/
-agente, importação de schematics e execução sem jogador em single-player. A
-integração atual continua somente leitura.
+agente, aplicação de schematics ao mundo e execução sem jogador em single-player.
+A integração atual continua somente leitura.
 
 ### Modos de operação e contexto persistente — requisito futuro
 
@@ -250,7 +254,7 @@ alterar as mesmas áreas, conflitos podem depender de versão/configuração e n
 é possível testar todas as combinações. Só declarar como testada a combinação
 que realmente passou; registrar incompatibilidades sem esconder falhas.
 
-### Extensão planejada: contexto de mods e schematics
+### Contexto de mods e prévia de schematics
 
 Objetivo futuro: fornecer à IA contexto verificável sobre o conteúdo realmente
 registrado no servidor (mods/versões, blocos, itens, entidades, tags e receitas),
@@ -267,14 +271,21 @@ que a farm funciona naquela configuração. Antes de qualquer alteração, a IA
 deve apresentar origem, materiais ausentes, área afetada e prévia/plano para
 confirmação explícita do usuário autorizado pelo servidor.
 
-Qualquer importação futura deve aceitar apenas formatos de dados previstos
-(por exemplo, Litematica ou Sponge Schematic após escolha e testes), impor
-limites de bytes/blocos/dimensões, rejeitar conteúdo executável e tratar os
-arquivos como dados não confiáveis. Download externo deve ser explícito,
-limitado a HTTPS e validado antes do parser; não executar comandos nem carregar
-plugins/código da schematic. A aplicação no mundo deve usar a fila da thread do
-servidor, lotes limitados, permissões, confirmação e estratégia de restauração/
-cancelamento. Nenhuma dessas capacidades está implementada no marco atual.
+`inspect_schematic` implementa uma prévia local somente leitura para os formatos
+`.litematic`, `.schematic`, `.schem` e `.nbt` reconhecidos pelo Forgematica
+inspecionado. A ferramenta aceita apenas nomes de arquivo dentro de
+`MINECRAFT_SCHEMATICS_DIR`, limita bytes, dimensões, volume, paleta e página de
+saída, e retorna dimensões e contagens de blocos. Não baixa arquivos, descarta
+campos NBT de entidades/blocos sem incluí-los na resposta, não valida IDs
+contra o servidor ativo e não aplica alterações. Os arquivos são dados não
+confiáveis; IDs numéricos de `.schematic` legado são apresentados como
+`legacy_block_id:N`, sem mapeamento para a versão atual. Não executar comandos
+nem carregar plugins/código da schematic.
+
+Download externo e aplicação no mundo continuam não implementados. Qualquer
+aplicação futura exige validação contra o registro do servidor, prévia e
+confirmação explícitas, fila da thread do servidor, lotes limitados, permissões,
+cancelamento e estratégia de restauração.
 
 Sequência sugerida:
 
@@ -294,8 +305,8 @@ Sequência sugerida:
    execução em lotes na thread do servidor, cancelamento e resultado verificado.
 7. Só então usar a progressão até a ATM Star como cenário de integração e medir
    quais etapas são realmente concluídas no ATM10 e versão testados.
-8. Avaliar importação de schematic separadamente, como dados não confiáveis,
-   com limites, validação e prévia; não buscar nem aplicar automaticamente.
+8. A prévia local somente leitura de schematics está implementada; download e
+   aplicação no mundo permanecem fora do escopo atual.
 
 Esse plano não presume compatibilidade universal nem sucesso da progressão:
 receitas, quests, integrações e comportamento podem mudar entre versões e
@@ -377,6 +388,7 @@ malware local.
 | `MINECRAFT_BRIDGE_TOKEN` | MCP e Minecraft | obrigatória; mínimo 32 caracteres |
 | `MINECRAFT_BRIDGE_PORT` | MCP | `8765` |
 | `MINECRAFT_BRIDGE_URL` | Minecraft | `ws://127.0.0.1:8765` |
+| `MINECRAFT_SCHEMATICS_DIR` | MCP | opcional; diretório dedicado para `inspect_schematic` |
 
 O mod só aceita WebSocket sem TLS para loopback. `wss://` é permitido para uma
 implantação remota, mas o backend deste projeto só escuta loopback; rede
@@ -414,7 +426,12 @@ retornam erro, nunca valores simulados.
   correlação de consultas concorrentes com respostas fora de ordem.
 - `npm run build`: TypeScript compilado em modo estrito.
 - `npm run smoke:mcp`: cliente MCP real via stdio lista `minecraft_status` e
-  recebe indisponibilidade sem dados fictícios quando o mod não está conectado.
+  as dez ferramentas, e recebe indisponibilidade sem dados fictícios quando o
+  mod não está conectado.
+- `inspect_schematic`: prévia offline aprovada para as três amostras locais
+  (`.litematic`, `.schem`, `.nbt`), todas com dimensões 80×60×38, 10.936 blocos
+  não-ar e 16 tipos de bloco; a fixture automatizada cobre `.schematic`.
+  Nenhum servidor Minecraft foi iniciado para esta validação.
 - `.\gradlew.bat build --no-daemon`: compilação NeoForge passou; JAR verificado
   contém classes do mod e `META-INF/neoforge.mods.toml`.
 - `.vscode/mcp.json`: JSON validado.
@@ -580,7 +597,7 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 4 | Inspeção somente leitura de um bloco por dimensão e coordenada | **Concluída; respostas MCP, chunk carregado e `chunk_not_loaded` validados no servidor limpo** |
 | 5 | Inspeção de regiões pequenas com limites rígidos | **Concluída; caixa 5×3×5 e até 75 posições validadas no servidor limpo** |
 | 6 | Descoberta paginada do conteúdo registrado: mods, itens, blocos, tags e receitas | **Concluída; `get_registry_snapshot` validada via MCP no servidor limpo após instalar o JAR atualizado** |
-| 7 | Importação de schematics como dados não confiáveis, com limites e prévia | Planejada; sem aplicação automática |
+| 7 | Prévia local de schematics como dados não confiáveis, com limites rígidos | Prévia read-only implementada e validada offline; sem download ou aplicação no mundo |
 | 8 | Definir autorização, confirmação, limites e recuperação antes de qualquer escrita | Obrigatória antes da etapa 9 |
 | 9 | Ações restritas, tipadas, verificadas e executadas no servidor | Planejada; bloqueada até a política da etapa 8 |
 | 10 | Planejar separadamente agente cliente e NPC, inclusive requisitos de servidor | Planejada |

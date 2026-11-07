@@ -14,23 +14,25 @@ instruções:
 ## Estado e limites atuais
 
 - Alvo confirmado: Minecraft 1.21.1, NeoForge 21.1.215 e Java 21.
-- O MCP oferece nove ferramentas somente leitura: `minecraft_status`,
+- O MCP oferece dez ferramentas somente leitura: `minecraft_status`,
   `get_world_info`, `get_player_state`, `get_player_inventory`,
-  `get_block_state`, `get_player_region`, `get_registry_snapshot` e
-  `get_quest_snapshot`, além de `get_recipe_snapshot`.
+  `get_block_state`, `get_player_region`, `get_registry_snapshot`,
+  `get_quest_snapshot`, `get_recipe_snapshot` e `inspect_schematic`.
 - O conjunto foi validado por MCP no servidor limpo de teste: status, mundo,
   estado do jogador, inventário, bloco, região e snapshot paginado de registros.
-  A integração opcional de quests ainda não foi validada em runtime no ATM10.
+  As consultas de quests e receitas ainda não foram validadas em runtime no ATM10.
   A validação no servidor limpo não comprova compatibilidade com ATM10 ou outros modpacks.
+- `inspect_schematic` é uma prévia local, limitada e somente leitura; requer
+  `MINECRAFT_SCHEMATICS_DIR` e não precisa de servidor Minecraft conectado.
 - As ferramentas são somente leitura. Ainda não há NPC, acesso a
   containers/redes, planejamento persistente, registro de contexto do agente,
   nem ações de escrita.
 
 ## Acionamento das ferramentas MCP
 
-- Sempre que a mensagem do usuário contiver “Minecraft” (sem diferenciar
-  maiúsculas/minúsculas), consulte `minecraft_status` para atualizar a conexão
-  real antes de responder.
+- Para pedidos que dependam do estado ou da conexão do jogo, consulte
+  `minecraft_status` antes de responder. A leitura local `inspect_schematic`
+  não depende de um servidor conectado.
 - Depois, use somente as ferramentas MCP diretamente necessárias ao pedido;
   não chame todas as ferramentas por padrão. Para quests, use
   `get_quest_snapshot` quando estiver disponível e respeite a seleção de

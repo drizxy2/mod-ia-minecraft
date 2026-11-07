@@ -8,8 +8,15 @@ import {
   questSnapshotSchema,
   recipeSnapshotSchema,
 } from "./bridge/protocol.js";
+import {
+  inspectSchematic,
+  SchematicInspectionError,
+} from "./schematics/schematic-reader.js";
 
-export function createMcpServer(bridgeState: BridgeState): McpServer {
+export function createMcpServer(
+  bridgeState: BridgeState,
+  schematicDirectory = process.env.MINECRAFT_SCHEMATICS_DIR,
+): McpServer {
   const server = new McpServer({
     name: "minecraft-ai-bridge",
     version: "0.1.0",
@@ -374,6 +381,81 @@ export function createMcpServer(bridgeState: BridgeState): McpServer {
         const message = error instanceof Error ? error.message : "Unknown bridge error";
         return {
           content: [{ type: "text", text: `Minecraft quest snapshot unavailable: ${message}` }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "inspect_schematic",
+    {
+      title: "Minecraft schematic preview",
+      description:
+        "Reads a local schematic from the configured import directory and returns bounded dimensions and block counts. Read-only; does not apply blocks or expose entity/block-entity data.",
+      inputSchema: {
+        fileName: z.string().min(1).max(255),
+        page: z.number().int().nonnegative().max(1_000_000).default(0),
+        pageSize: z.number().int().positive().max(50).default(20),
+      },
+      outputSchema: {
+        snapshot: z.object({
+          fileName: z.string().min(1).max(255),
+          format: z.enum(["litematic", "schematic", "sponge_schematic", "vanilla_structure"]),
+          dimensions: z.object({
+            x: z.number().int().positive(),
+            y: z.number().int().positive(),
+            z: z.number().int().positive(),
+          }).strict(),
+          totalBlocks: z.number().int().positive(),
+          nonAirBlocks: z.number().int().nonnegative(),
+          uniqueBlockTypes: z.number().int().nonnegative(),
+          page: z.number().int().nonnegative(),
+          pageSize: z.number().int().positive().max(50),
+          palette: z.array(z.object({
+            blockId: z.string().min(1).max(255),
+            count: z.number().int().positive(),
+          }).strict()).max(50),
+          hasMore: z.boolean(),
+        }).strict().nullable(),
+        error: z.enum([
+          "schematics_directory_unavailable",
+          "invalid_file_name",
+          "file_not_found",
+          "file_not_regular",
+          "path_outside_directory",
+          "unsupported_format",
+          "file_too_large",
+          "invalid_schematic",
+          "limits_exceeded",
+          "page_out_of_range",
+        ]).nullable(),
+      },
+    },
+    async ({ fileName, page = 0, pageSize = 20 }) => {
+      try {
+        const snapshot = await inspectSchematic(
+          schematicDirectory,
+          fileName,
+          page,
+          pageSize,
+        );
+        const result = { snapshot, error: null };
+        return {
+          content: [{ type: "text", text: JSON.stringify(snapshot) }],
+          structuredContent: result,
+        };
+      } catch (error) {
+        if (error instanceof SchematicInspectionError) {
+          const result = { snapshot: null, error: error.code };
+          return {
+            content: [{ type: "text", text: `Schematic preview unavailable: ${error.code}` }],
+            structuredContent: result,
+            isError: true,
+          };
+        }
+        return {
+          content: [{ type: "text", text: "Schematic preview failed: internal_error" }],
           isError: true,
         };
       }

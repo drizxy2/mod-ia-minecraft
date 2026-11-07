@@ -13,6 +13,11 @@
   jogadores e slots ocupados do inventário são copiados para snapshots
   imutáveis no tick; o listener WebSocket não consulta entidades, níveis ou
   inventários diretamente.
+- `inspect_schematic` é uma leitura local separada da ponte: lê somente um
+  arquivo cujo nome esteja dentro de `MINECRAFT_SCHEMATICS_DIR`, analisa os
+  formatos `.litematic`, `.schematic`, `.schem` e `.nbt` com limites rígidos e
+  retorna dimensões e contagens paginadas. Descarta campos NBT de entidades/
+  blocos sem incluí-los na resposta, não baixa arquivos e não altera o mundo.
 - `get_player_state` seleciona um jogador pelo nome. O nome pode ser omitido
   apenas quando há um único jogador online; vários jogadores exigem seleção
   explícita e ausência de jogadores/nome não encontrado retornam erro.
@@ -128,11 +133,14 @@ revalida e executa no servidor, verificando o resultado. Falhas e bloqueios são
 registrados pelo mod e explicados pela IA, que aguarda orientação ou apresenta
 um plano revisado. Este é um fluxo-alvo, não uma capacidade implementada.
 
-Schematics externas são dados não confiáveis: só formatos explicitamente
-suportados, limites rígidos, validação contra o registro do servidor e prévia
-com aprovação explícita antes de alterações. Não executar código vindo de
-arquivos ou URLs. A execução, se implementada, ocorre em lotes na thread do
-servidor lógico e respeita permissões e cancelamento.
+Schematics locais são dados não confiáveis: a prévia MCP limita tamanho
+comprimido/descomprimido, volume, profundidade e quantidade de tipos de bloco;
+rejeita caminhos fora do diretório configurado e ignora dados de entidades/
+blocos sem incluí-los na resposta. A prévia não valida disponibilidade contra
+um registro ativo e não aplica alterações. Downloads externos e qualquer
+aplicação futura precisam de validação contra o registro do servidor, aprovação
+explícita, permissões e cancelamento. Nunca executar código vindo de arquivos
+ou URLs.
 
 Uma instalação de mod somente no cliente não deve tentar contornar autorização
 ou proteções do servidor. Um modo futuro de NPC exige que o mod esteja instalado

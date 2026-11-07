@@ -12,9 +12,14 @@ npm run smoke:mcp
 .\gradlew.bat runClient
 ```
 
-`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das nove
+`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das dez
 ferramentas somente leitura; também confirma que o MCP retorna
 indisponibilidade explícita quando o mod não está conectado.
+
+`inspect_schematic` é uma leitura local independente da conexão com Minecraft.
+Defina `MINECRAFT_SCHEMATICS_DIR` para um diretório dedicado; a ferramenta
+recebe somente o nome do arquivo. Testes do parser usam arquivos temporários e
+nunca iniciam nem modificam mundos Minecraft.
 
 `runServer` usa um diretório de execução de desenvolvimento e pode exigir
 aceitação da EULA. Não automatize aceite para uma instalação de produção.
@@ -35,6 +40,11 @@ aceitação da EULA. Não automatize aceite para uma instalação de produção.
 - Execute testes automatizados sempre. Para alterações de carregamento,
   lifecycle, rede ou estado do jogo, faça também smoke test in-game na cópia
   limpa quando estiver pronta.
+- `inspect_schematic` suporta `.litematic`, `.schematic`, `.schem` e `.nbt` com
+  limites de tamanho, volume e saída. Validar o parser com fixtures offline;
+  não é necessário iniciar um servidor para a prévia somente leitura. IDs do
+  formato legado `.schematic` são apresentados como `legacy_block_id:N`, sem
+  conversão ou validação contra o registro da versão atual.
 - A consulta de quests é uma integração opcional com FTB Quests. Valide-a em
   uma cópia isolada do pack/servidor, nunca iniciando ou alterando o mundo ATM10
   do usuário. O build da integração não comprova compatibilidade em runtime.

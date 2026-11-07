@@ -57,6 +57,13 @@ O backend escuta em `127.0.0.1:8765`. A variável opcional
 endereço que o mod tenta conectar. Nesta versão não há configuração de host
 remoto segura; mantenha a ponte no loopback.
 
+Para habilitar `inspect_schematic`, defina `MINECRAFT_SCHEMATICS_DIR` no
+ambiente do usuário como o caminho de um diretório dedicado contendo arquivos
+de schematic e reabra o VS Code. A ferramenta aceita apenas nomes de arquivo
+dentro desse diretório; não recebe caminhos arbitrários, não baixa arquivos e
+nunca aplica blocos ao mundo. Formatos aceitos: `.litematic`, `.schematic`,
+`.schem` e `.nbt`.
+
 ## Teste
 
 Abra o projeto no VS Code e inicie a configuração `minecraft-ai-bridge` pela
@@ -72,11 +79,13 @@ explícita sem carregar chunks; `get_player_region` consulta até 75 posições
 numa caixa 5×3×5 ao redor do jogador selecionado, também sem carregar chunks.
 `get_registry_snapshot` lista conteúdo registrado em páginas limitadas;
 `get_recipe_snapshot` consulta ingredientes e resultado de exibição das receitas
-ativas no `RecipeManager`, também de forma paginada.
-Quando a mensagem do usuário contém “Minecraft”, as instruções do workspace
-orientam o Copilot a consultar primeiro `minecraft_status` e depois chamar
-somente as ferramentas necessárias ao pedido. Isso é acionamento pelo agente,
-não uma função de gatilho do protocolo MCP; o servidor ainda precisa estar
-iniciado e selecionado em **Select Tools**.
-Sem mod/servidor ou com token diferente, as
-ferramentas retornam erro explícito, não estado fictício.
+ativas no `RecipeManager`, também de forma paginada. `inspect_schematic` retorna
+dimensões e contagens de blocos em páginas limitadas sem depender de um mod
+Minecraft conectado.
+Para pedidos que dependem do estado do jogo, as instruções do workspace
+orientam o Copilot a consultar `minecraft_status` e depois chamar somente as
+ferramentas necessárias. Isso é acionamento pelo agente, não uma função de
+gatilho do protocolo MCP; o servidor precisa estar iniciado e selecionado em
+**Select Tools**. Sem mod/servidor ou com token diferente, as ferramentas de
+estado do jogo retornam erro explícito, não estado fictício.
+`inspect_schematic` só depende do diretório local configurado.

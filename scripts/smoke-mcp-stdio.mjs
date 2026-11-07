@@ -28,6 +28,7 @@ try {
     "get_player_region",
     "get_recipe_snapshot",
     "get_quest_snapshot",
+    "inspect_schematic",
     "get_registry_snapshot",
   ]);
 

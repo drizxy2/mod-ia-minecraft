@@ -5,12 +5,14 @@ servidor Minecraft com o mod NeoForge. As ferramentas atuais são
 `minecraft_status`, `get_world_info`, `get_player_state`,
 `get_player_inventory`, `get_block_state`, `get_player_region` e
 `get_registry_snapshot`, além das consultas `get_quest_snapshot` e
-`get_recipe_snapshot`; todas são somente leitura e nenhuma altera o mundo.
+`get_recipe_snapshot`. `inspect_schematic` faz prévia local de schematics; todas
+são somente leitura e nenhuma altera o mundo.
 
 O conjunto validado cobre status do servidor, mundo, estado do jogador,
 inventário, bloco isolado, região do jogador e snapshot paginado de registros
-ativos do servidor. As consultas de quests e receitas ainda não foram
-validadas em runtime no ATM10.
+ativos do servidor. A prévia offline foi exercitada com arquivos `.litematic`,
+`.schem` e `.nbt`; `.schematic` tem cobertura automatizada. As consultas de
+quests e receitas ainda não foram validadas em runtime no ATM10.
 
 Leia [documentacao.md](documentacao.md) para versões, segurança, configuração,
 estado de implementação e próximos passos.
