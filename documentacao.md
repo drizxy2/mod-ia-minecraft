@@ -282,6 +282,12 @@ confiáveis; IDs numéricos de `.schematic` legado são apresentados como
 `legacy_block_id:N`, sem mapeamento para a versão atual. Não executar comandos
 nem carregar plugins/código da schematic.
 
+Ao iniciar o mod no cliente físico, ele cria
+`<diretório da instância>/schematics` se a pasta não existir. O servidor MCP
+continua lendo arquivos localmente e precisa receber esse mesmo caminho por
+`MINECRAFT_SCHEMATICS_DIR`; iniciar apenas um servidor Minecraft dedicado não
+cria a pasta. A criação não carrega nem aplica a schematic ao mundo.
+
 Download externo e aplicação no mundo continuam não implementados. Qualquer
 aplicação futura exige validação contra o registro do servidor, prévia e
 confirmação explícitas, fila da thread do servidor, lotes limitados, permissões,
@@ -388,7 +394,7 @@ malware local.
 | `MINECRAFT_BRIDGE_TOKEN` | MCP e Minecraft | obrigatória; mínimo 32 caracteres |
 | `MINECRAFT_BRIDGE_PORT` | MCP | `8765` |
 | `MINECRAFT_BRIDGE_URL` | Minecraft | `ws://127.0.0.1:8765` |
-| `MINECRAFT_SCHEMATICS_DIR` | MCP | opcional; diretório dedicado para `inspect_schematic` |
+| `MINECRAFT_SCHEMATICS_DIR` | MCP | opcional; a pasta `<diretório da instância>/schematics` é criada pelo mod no cliente |
 
 O mod só aceita WebSocket sem TLS para loopback. `wss://` é permitido para uma
 implantação remota, mas o backend deste projeto só escuta loopback; rede
@@ -434,6 +440,9 @@ retornam erro, nunca valores simulados.
   Nenhum servidor Minecraft foi iniciado para esta validação.
 - `.\gradlew.bat build --no-daemon`: compilação NeoForge passou; JAR verificado
   contém classes do mod e `META-INF/neoforge.mods.toml`.
+- A criação client-side de `<diretório da instância>/schematics` foi compilada
+  com `.\gradlew.bat build`; o carregamento em um cliente Minecraft ainda não
+  foi validado em runtime.
 - `.vscode/mcp.json`: JSON validado.
 - **Concluído:** consulta end-to-end ao status real via MCP. Em 2026-11-04,
   o usuário confirmou resposta real: servidor `dedicated`, Minecraft `1.21.1`,
@@ -597,7 +606,7 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 4 | Inspeção somente leitura de um bloco por dimensão e coordenada | **Concluída; respostas MCP, chunk carregado e `chunk_not_loaded` validados no servidor limpo** |
 | 5 | Inspeção de regiões pequenas com limites rígidos | **Concluída; caixa 5×3×5 e até 75 posições validadas no servidor limpo** |
 | 6 | Descoberta paginada do conteúdo registrado: mods, itens, blocos, tags e receitas | **Concluída; `get_registry_snapshot` validada via MCP no servidor limpo após instalar o JAR atualizado** |
-| 7 | Prévia local de schematics como dados não confiáveis, com limites rígidos | Prévia read-only implementada e validada offline; sem download ou aplicação no mundo |
+| 7 | Prévia local de schematics como dados não confiáveis, com limites rígidos | Prévia read-only validada offline; criação da pasta pelo mod no cliente implementada e compilada, runtime client pendente; sem download ou aplicação no mundo |
 | 8 | Definir autorização, confirmação, limites e recuperação antes de qualquer escrita | Obrigatória antes da etapa 9 |
 | 9 | Ações restritas, tipadas, verificadas e executadas no servidor | Planejada; bloqueada até a política da etapa 8 |
 | 10 | Planejar separadamente agente cliente e NPC, inclusive requisitos de servidor | Planejada |
