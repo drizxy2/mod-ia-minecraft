@@ -1,0 +1,530 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import test from "node:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import WebSocket from "ws";
+import { startBridgeSocketServer } from "./socket-server.js";
+import { createMcpServer } from "../mcp-server.js";
+
+const TOKEN = "test-token-with-at-least-thirty-two-characters";
+
+test("requires bridge authentication and returns live status through MCP", async () => {
+  const bridge = await startBridgeSocketServer(TOKEN, 0);
+  let modSocket: WebSocket | undefined;
+  let client: Client | undefined;
+  let mcpServer: ReturnType<typeof createMcpServer> | undefined;
+  try {
+    const unauthorized = new WebSocket(`ws://127.0.0.1:${bridge.port}`, {
+      headers: { Authorization: "Bearer incorrect-token" },
+    });
+    const [, handshakeResponse] = await once(unauthorized, "unexpected-response");
+    assert.equal(handshakeResponse.statusCode, 401);
+
+    modSocket = new WebSocket(`ws://127.0.0.1:${bridge.port}`, {
+      headers: { Authorization: `Bearer ${TOKEN}` },
+    });
+    await once(modSocket, "open");
+    modSocket.send(
+      JSON.stringify({
+        protocolVersion: 1,
+        type: "server_hello",
+        modId: "minecraftaibridge",
+        gameVersion: "1.21.1",
+        neoForgeVersion: "21.1.215",
+        modVersion: "0.1.0",
+      }),
+    );
+    const connectedDeadline = Date.now() + 2_000;
+    while (!bridge.state.isConnected && Date.now() < connectedDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.equal(bridge.state.isConnected, true);
+
+    const statusRequest = new Promise<Record<string, unknown>>((resolve, reject) => {
+      modSocket?.once("message", (data, isBinary) => {
+        if (isBinary) {
+          reject(new Error("Expected a text status request"));
+          return;
+        }
+        resolve(JSON.parse(data.toString()) as Record<string, unknown>);
+      });
+    });
+    mcpServer = createMcpServer(bridge.state);
+    client = new Client({ name: "bridge-integration-test", version: "1.0.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await mcpServer.connect(serverTransport);
+    await client.connect(clientTransport);
+
+    const tools = await client.listTools();
+    assert.deepEqual(
+      tools.tools.map((tool) => tool.name),
+      [
+        "minecraft_status",
+        "get_world_info",
+        "get_player_state",
+        "get_player_inventory",
+        "get_block_state",
+        "get_player_region",
+        "get_registry_snapshot",
+      ],
+    );
+
+    const resultPromise = client.callTool({
+      name: "minecraft_status",
+      arguments: {},
+    });
+    const request = await statusRequest;
+    assert.equal(request.type, "status_request");
+    const requestId = request.requestId;
+    assert.equal(typeof requestId, "string");
+
+    const status = {
+      connected: true,
+      gameVersion: "1.21.1",
+      neoForgeVersion: "21.1.215",
+      modVersion: "0.1.0",
+      serverType: "dedicated",
+      onlinePlayers: 2,
+      maxPlayers: 20,
+      uptimeSeconds: 42,
+      observedAt: new Date().toISOString(),
+    };
+    modSocket.send(
+      JSON.stringify({
+        protocolVersion: 1,
+        type: "status_response",
+        requestId,
+        status,
+      }),
+    );
+
+    const result = await resultPromise;
+    assert.equal(result.isError, undefined);
+    assert.deepEqual(result.structuredContent, status);
+  } finally {
+    if (client) {
+      await client.close();
+    }
+    if (mcpServer) {
+      await mcpServer.close();
+    }
+    modSocket?.close();
+    await bridge.close();
+  }
+});
+
+test("returns read-only world, player, and inventory snapshots through MCP", async () => {
+  const bridge = await startBridgeSocketServer(TOKEN, 0);
+  const modSocket = new WebSocket(`ws://127.0.0.1:${bridge.port}`, {
+    headers: { Authorization: "Bearer " + TOKEN },
+  });
+  const mcpServer = createMcpServer(bridge.state);
+  const client = new Client({ name: "bridge-world-test", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
+  try {
+    await once(modSocket, "open");
+    modSocket.send(
+      JSON.stringify({
+        protocolVersion: 1,
+        type: "server_hello",
+        modId: "minecraftaibridge",
+        gameVersion: "1.21.1",
+        neoForgeVersion: "21.1.215",
+        modVersion: "0.1.0",
+      }),
+    );
+    const connectedDeadline = Date.now() + 2_000;
+    while (!bridge.state.isConnected && Date.now() < connectedDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+
+    await mcpServer.connect(serverTransport);
+    await client.connect(clientTransport);
+
+    const takeRequest = () =>
+      new Promise<Record<string, unknown>>((resolve, reject) => {
+        modSocket.once("message", (data, isBinary) => {
+          if (isBinary) {
+            reject(new Error("Expected a text read-only request"));
+            return;
+          }
+          resolve(JSON.parse(data.toString()) as Record<string, unknown>);
+        });
+      });
+
+    const worldRequestPromise = takeRequest();
+    const worldResultPromise = client.callTool({ name: "get_world_info", arguments: {} });
+    const worldRequest = await worldRequestPromise;
+    assert.equal(worldRequest.type, "world_info_request");
+    const worldInfo = {
+      onlinePlayers: 1,
+      dimensions: [{
+        dimension: "minecraft:overworld",
+        gameTime: 123,
+        dayTime: 456,
+        raining: false,
+        thundering: false,
+        playerCount: 1,
+      }],
+      dimensionsTruncated: false,
+      observedAt: new Date().toISOString(),
+    };
+    modSocket.send(
+      JSON.stringify({
+        protocolVersion: 1,
+        type: "world_info_response",
+        requestId: worldRequest.requestId,
+        worldInfo,
+      }),
+    );
+    const worldResult = await worldResultPromise;
+    assert.equal(worldResult.isError, undefined);
+    assert.deepEqual(worldResult.structuredContent, worldInfo);
+
+    const playerRequestPromise = takeRequest();
+    const playerResultPromise = client.callTool({
+      name: "get_player_state",
+      arguments: { playerName: "Steve" },
+    });
+    const playerRequest = await playerRequestPromise;
+    assert.equal(playerRequest.type, "player_state_request");
+    assert.equal(playerRequest.playerName, "Steve");
+    const playerResultData = {
+      player: {
+        name: "Steve",
+        dimension: "minecraft:overworld",
+        x: 1.5,
+        y: 64,
+        z: -2.5,
+        yaw: 90,
+        pitch: 0,
+        health: 20,
+        maxHealth: 20,
+        foodLevel: 20,
+        experienceLevel: 0,
+      },
+      error: null,
+      observedAt: new Date().toISOString(),
+    };
+    modSocket.send(
+      JSON.stringify({
+        protocolVersion: 1,
+        type: "player_state_response",
+        requestId: playerRequest.requestId,
+        ...playerResultData,
+      }),
+    );
+    const playerResult = await playerResultPromise;
+    assert.equal(playerResult.isError, false);
+    assert.deepEqual(playerResult.structuredContent, playerResultData);
+
+    const inventoryRequestPromise = takeRequest();
+    const inventoryResultPromise = client.callTool({
+      name: "get_player_inventory",
+      arguments: { playerName: "Steve" },
+    });
+    const inventoryRequest = await inventoryRequestPromise;
+    assert.equal(inventoryRequest.type, "player_inventory_request");
+    assert.equal(inventoryRequest.playerName, "Steve");
+    const inventoryResultData = {
+      player: {
+        name: "Steve",
+        itemsTruncated: false,
+        items: [
+          { slotType: "main", slot: 0, itemId: "minecraft:stone", count: 32 },
+          { slotType: "armor", slot: 3, itemId: "minecraft:iron_helmet", count: 1 },
+          { slotType: "offhand", slot: 0, itemId: "minecraft:shield", count: 1 },
+        ],
+      },
+      error: null,
+      observedAt: new Date().toISOString(),
+    };
+    modSocket.send(
+      JSON.stringify({
+        protocolVersion: 1,
+        type: "player_inventory_response",
+        requestId: inventoryRequest.requestId,
+        ...inventoryResultData,
+      }),
+    );
+    const inventoryResult = await inventoryResultPromise;
+    assert.equal(inventoryResult.isError, false);
+    assert.deepEqual(inventoryResult.structuredContent, inventoryResultData);
+
+    const blockRequestPromise = takeRequest();
+    const blockResultPromise = client.callTool({
+      name: "get_block_state",
+      arguments: { dimension: "minecraft:overworld", x: 10, y: 64, z: -5 },
+    });
+    const blockRequest = await blockRequestPromise;
+    assert.equal(blockRequest.type, "block_state_request");
+    assert.equal(blockRequest.dimension, "minecraft:overworld");
+    assert.equal(blockRequest.x, 10);
+    const blockResultData = {
+      block: {
+        dimension: "minecraft:overworld",
+        x: 10,
+        y: 64,
+        z: -5,
+        blockId: "minecraft:oak_log",
+        isAir: false,
+        properties: [
+          { name: "axis", value: "y" },
+          { name: "waterlogged", value: "false" },
+        ],
+        propertiesTruncated: false,
+      },
+      error: null,
+      observedAt: new Date().toISOString(),
+    };
+    modSocket.send(
+      JSON.stringify({
+        protocolVersion: 1,
+        type: "block_state_response",
+        requestId: blockRequest.requestId,
+        ...blockResultData,
+      }),
+    );
+    const blockResult = await blockResultPromise;
+    assert.equal(blockResult.isError, false);
+    assert.deepEqual(blockResult.structuredContent, blockResultData);
+
+    const regionRequestPromise = takeRequest();
+    const regionResultPromise = client.callTool({
+      name: "get_player_region",
+      arguments: { playerName: "Steve" },
+    });
+    const regionRequest = await regionRequestPromise;
+    assert.equal(regionRequest.type, "player_region_request");
+    assert.equal(regionRequest.playerName, "Steve");
+    const regionResultData = {
+      region: {
+        dimension: "minecraft:overworld",
+        centerX: 10,
+        centerY: 64,
+        centerZ: -5,
+        blocks: [
+          { x: 10, y: 64, z: -5, status: "loaded", blockId: "minecraft:stone", isAir: false },
+          { x: 11, y: 64, z: -5, status: "chunk_not_loaded", blockId: null, isAir: null },
+        ],
+        blocksTruncated: false,
+      },
+      error: null,
+      observedAt: new Date().toISOString(),
+    };
+    modSocket.send(
+      JSON.stringify({
+        protocolVersion: 1,
+        type: "player_region_response",
+        requestId: regionRequest.requestId,
+        ...regionResultData,
+      }),
+    );
+    const regionResult = await regionResultPromise;
+    assert.equal(regionResult.isError, false);
+    assert.deepEqual(regionResult.structuredContent, regionResultData);
+  } finally {
+    await client.close();
+    await mcpServer.close();
+    modSocket.close();
+    await bridge.close();
+  }
+});
+
+test("fails MCP status explicitly when no authenticated mod is connected", async () => {
+  const bridge = await startBridgeSocketServer(TOKEN, 0);
+  const mcpServer = createMcpServer(bridge.state);
+  const client = new Client({ name: "bridge-offline-test", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await mcpServer.connect(serverTransport);
+  await client.connect(clientTransport);
+
+  try {
+    const result = await client.callTool({
+      name: "minecraft_status",
+      arguments: {},
+    });
+    assert.equal(result.isError, true);
+    assert.ok(Array.isArray(result.content));
+    const textContent = result.content.find(
+      (item): item is { type: "text"; text: string } =>
+        typeof item === "object" &&
+        item !== null &&
+        "type" in item &&
+        item.type === "text" &&
+        "text" in item &&
+        typeof item.text === "string",
+    );
+    assert.match(textContent?.text ?? "", /not connected/);
+  } finally {
+    await client.close();
+    await mcpServer.close();
+    await bridge.close();
+  }
+});
+
+test("reports invalid response fields without disconnecting the bridge", async () => {
+  const bridge = await startBridgeSocketServer(TOKEN, 0);
+  const modSocket = new WebSocket(`ws://127.0.0.1:${bridge.port}`, {
+    headers: { Authorization: `Bearer ${TOKEN}` },
+  });
+  const mcpServer = createMcpServer(bridge.state);
+  const client = new Client({ name: "bridge-invalid-response-test", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
+  try {
+    await once(modSocket, "open");
+    modSocket.send(JSON.stringify({
+      protocolVersion: 1,
+      type: "server_hello",
+      modId: "minecraftaibridge",
+      gameVersion: "1.21.1",
+      neoForgeVersion: "21.1.215",
+      modVersion: "0.1.0",
+    }));
+    const connectedDeadline = Date.now() + 2_000;
+    while (!bridge.state.isConnected && Date.now() < connectedDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+
+    await mcpServer.connect(serverTransport);
+    await client.connect(clientTransport);
+
+    const requestPromise = new Promise<Record<string, unknown>>((resolve, reject) => {
+      modSocket.once("message", (data, isBinary) => {
+        if (isBinary) {
+          reject(new Error("Expected a text block-state request"));
+          return;
+        }
+        resolve(JSON.parse(data.toString()) as Record<string, unknown>);
+      });
+    });
+    const resultPromise = client.callTool({
+      name: "get_block_state",
+      arguments: { dimension: "minecraft:overworld", x: 1, y: 64, z: 2 },
+    });
+    const request = await requestPromise;
+    modSocket.send(JSON.stringify({
+      protocolVersion: 1,
+      type: "block_state_response",
+      requestId: request.requestId,
+      block: {
+        dimension: "minecraft:overworld",
+        x: "1",
+        y: 64,
+        z: 2,
+        blockId: "minecraft:stone",
+        isAir: false,
+        properties: [],
+        propertiesTruncated: false,
+      },
+      error: null,
+      observedAt: new Date().toISOString(),
+    }));
+
+    const result = await resultPromise;
+    assert.equal(result.isError, true);
+    assert.ok(Array.isArray(result.content));
+    const textContent = result.content.find(
+      (item): item is { type: "text"; text: string } =>
+        typeof item === "object" &&
+        item !== null &&
+        "type" in item &&
+        item.type === "text" &&
+        "text" in item &&
+        typeof item.text === "string",
+    );
+    assert.match(
+      textContent?.text ?? "",
+      /Invalid Minecraft block state response: block\.x:invalid_type/,
+    );
+    assert.equal(bridge.state.isConnected, true);
+  } finally {
+    await client.close();
+    await mcpServer.close();
+    modSocket.close();
+    await bridge.close();
+  }
+});
+
+test("correlates concurrent status requests when responses arrive out of order", async () => {
+  const bridge = await startBridgeSocketServer(TOKEN, 0);
+  const modSocket = new WebSocket(`ws://127.0.0.1:${bridge.port}`, {
+    headers: { Authorization: `Bearer ${TOKEN}` },
+  });
+
+  try {
+    await once(modSocket, "open");
+    modSocket.send(
+      JSON.stringify({
+        protocolVersion: 1,
+        type: "server_hello",
+        modId: "minecraftaibridge",
+        gameVersion: "1.21.1",
+        neoForgeVersion: "21.1.215",
+        modVersion: "0.1.0",
+      }),
+    );
+    const connectedDeadline = Date.now() + 2_000;
+    while (!bridge.state.isConnected && Date.now() < connectedDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.equal(bridge.state.isConnected, true);
+
+    const incoming = new Promise<Record<string, unknown>[]>((resolve, reject) => {
+      const requests: Record<string, unknown>[] = [];
+      const onMessage = (data: WebSocket.RawData, isBinary: boolean) => {
+        if (isBinary) {
+          reject(new Error("Expected text status requests"));
+          return;
+        }
+        requests.push(JSON.parse(data.toString()) as Record<string, unknown>);
+        if (requests.length === 2) {
+          modSocket.off("message", onMessage);
+          resolve(requests);
+        }
+      };
+      modSocket.on("message", onMessage);
+    });
+
+    const firstStatus = bridge.state.requestStatus();
+    const secondStatus = bridge.state.requestStatus();
+    const [firstRequest, secondRequest] = await incoming;
+    assert.ok(firstRequest);
+    assert.ok(secondRequest);
+    assert.notEqual(firstRequest.requestId, secondRequest.requestId);
+
+    const createStatus = (onlinePlayers: number) => ({
+      connected: true,
+      gameVersion: "1.21.1",
+      neoForgeVersion: "21.1.215",
+      modVersion: "0.1.0",
+      serverType: "dedicated",
+      onlinePlayers,
+      maxPlayers: 20,
+      uptimeSeconds: 42,
+      observedAt: new Date().toISOString(),
+    });
+    const respond = (request: Record<string, unknown>, onlinePlayers: number) => {
+      modSocket.send(
+        JSON.stringify({
+          protocolVersion: 1,
+          type: "status_response",
+          requestId: request.requestId,
+          status: createStatus(onlinePlayers),
+        }),
+      );
+    };
+
+    respond(secondRequest, 2);
+    respond(firstRequest, 1);
+    const [firstResult, secondResult] = await Promise.all([firstStatus, secondStatus]);
+    assert.equal(firstResult.onlinePlayers, 1);
+    assert.equal(secondResult.onlinePlayers, 2);
+  } finally {
+    modSocket.close();
+    await bridge.close();
+  }
+});

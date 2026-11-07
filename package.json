@@ -1,0 +1,13 @@
+{
+  "name": "minecraft-ai-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/mcp-server"
+  ],
+  "scripts": {
+    "build": "npm --workspace @minecraft-ai-bridge/mcp-server run build",
+    "test": "npm --workspace @minecraft-ai-bridge/mcp-server test",
+    "smoke:mcp": "npm --workspace @minecraft-ai-bridge/mcp-server run build && node scripts/smoke-mcp-stdio.mjs"
+  }
+}

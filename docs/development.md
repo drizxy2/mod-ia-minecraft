@@ -1,0 +1,63 @@
+# Desenvolvimento e validação
+
+## Comandos
+
+```powershell
+npm install
+npm test
+npm run build
+npm run smoke:mcp
+.\gradlew.bat build
+.\gradlew.bat runServer
+.\gradlew.bat runClient
+```
+
+`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das seis
+ferramentas somente leitura; também confirma que o MCP retorna
+indisponibilidade explícita quando o mod não está conectado.
+
+`runServer` usa um diretório de execução de desenvolvimento e pode exigir
+aceitação da EULA. Não automatize aceite para uma instalação de produção.
+
+## Ciclo rápido e compatibilidade
+
+- Use o servidor NeoForge limpo, sem ATM10, em
+  `test-environment/neoforge-1.21.1-21.1.215` para iteração rápida. O JAR está
+  na pasta `mods`; a EULA ainda precisa ser aceita manualmente pelo usuário.
+- Inicie esse servidor com `.\scripts\start-test-server.ps1`; o script requer
+  Java 21 e recusa iniciar se a EULA não estiver aceita ou se não puder limitar
+  a execução à instância de teste.
+- Execute testes automatizados sempre. Para alterações de carregamento,
+  lifecycle, rede ou estado do jogo, faça também smoke test in-game na cópia
+  limpa quando estiver pronta.
+- Esses testes não substituem a etapa final de compatibilidade. Antes de
+  declarar release compatível, testar ambientes NeoForge representativos,
+  incluindo o ATM10 identificado e outros conjuntos de mods relevantes.
+- Na matriz de compatibilidade registre nome do pack/conjunto, versões de
+  Minecraft, NeoForge e mods relevantes, configuração, lado cliente/servidor,
+  cenário, resultado e conflito conhecido. Não registrar combinações como
+  compatíveis apenas porque compilam.
+- Projetar para coexistência usando APIs públicas e evitando hooks globais
+  invasivos. Nenhuma combinação não testada deve ser anunciada como garantida;
+  compatibilidade universal não pode ser verificada em todos os packs e versões.
+
+## Regras
+
+- Atualize `documentacao.md` e `docs/protocol.md` quando contratos ou estado
+  implementado mudarem.
+- Não declare uma API do NeoForge existente sem confirmar documentação da
+  versão alvo e compilar o mod.
+- Não faça chamadas de rede bloqueantes no thread de tick do servidor.
+- Toda leitura do estado de jogo deve produzir snapshot no contexto seguro do
+  servidor; toda escrita futura deve ser validada no servidor.
+- Testes automatizados não devem escrever em mundos reais nem executar comandos
+  do sistema.
+- Não registre tokens, payloads brutos ou nomes de jogadores.
+- Ao alterar protocolo, atualize conjuntamente schema JSON, schemas Zod, lado
+  Java, documentação e testes.
+
+## Estado de validação
+
+Consulte a tabela **Estado** em `documentacao.md`. Build e testes precisam ser
+executados no ambiente que contém os arquivos atuais; não inferir sucesso a
+partir da criação do projeto.

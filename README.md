@@ -1,0 +1,32 @@
+# Minecraft AI Bridge
+
+Base inicial para conectar clientes compatíveis com MCP ao estado real de um
+servidor Minecraft com o mod NeoForge. As ferramentas atuais são
+`minecraft_status`, `get_world_info`, `get_player_state`,
+`get_player_inventory`, `get_block_state` e `get_player_region`; todas são
+somente leitura e nenhuma altera o mundo.
+
+Leia [documentacao.md](documentacao.md) para versões, segurança, configuração,
+estado de implementação e próximos passos.
+
+O desenvolvimento rápido usa um servidor NeoForge 1.21.1/21.1.215 limpo e
+isolado em `test-environment`; a primeira inicialização exige aceite manual da
+EULA. Veja [docs/clean-server-test.md](docs/clean-server-test.md). A etapa final
+validará coexistência com ATM10 e outros conjuntos representativos; não se pode
+garantir compatibilidade universal com combinações não testadas.
+
+Versões identificadas na instalação ATM10 analisada: pack 5.4, Minecraft 1.21.1
+e NeoForge 21.1.215. O servidor limpo iniciou e carregou o mod; uma entrada de
+cliente local foi confirmada com `online-mode=false` somente para esse servidor
+de teste, limitado a loopback. O smoke test MCP ainda depende da configuração
+do token compartilhado. A instância ATM10 não foi alterada.
+
+O objetivo futuro é uma IA que possa planejar e, quando autorizado, executar
+tarefas complexas em modpacks (por exemplo, uma farm de blaze ou a progressão
+até a ATM Star no ATM10). A IA interpreta pedidos, pergunta preferências e
+propõe planos; o mod consulta o estado real, valida permissões e executa apenas
+operações permitidas, mantendo um diário verificável. A forma de atuação (NPC
+ou controle do jogador) é independente do nível de autonomia (Ask/Consulta ou
+Agent/Agente). Nada disso está implementado ainda: a ponte atual é somente
+leitura. Veja [documentacao.md](documentacao.md) para a divisão de
+responsabilidades e o fluxo conceitual.

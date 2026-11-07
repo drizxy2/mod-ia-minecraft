@@ -1,0 +1,486 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://minecraft-ai-bridge.local/protocol/v1",
+  "title": "Minecraft AI Bridge protocol v1",
+  "oneOf": [
+    { "$ref": "#/$defs/serverHello" },
+    { "$ref": "#/$defs/statusRequest" },
+    { "$ref": "#/$defs/statusResponse" },
+    { "$ref": "#/$defs/worldInfoRequest" },
+    { "$ref": "#/$defs/worldInfoResponse" },
+    { "$ref": "#/$defs/playerStateRequest" },
+    { "$ref": "#/$defs/playerStateResponse" },
+    { "$ref": "#/$defs/playerInventoryRequest" },
+    { "$ref": "#/$defs/playerInventoryResponse" },
+    { "$ref": "#/$defs/blockStateRequest" },
+    { "$ref": "#/$defs/blockStateResponse" },
+    { "$ref": "#/$defs/playerRegionRequest" },
+    { "$ref": "#/$defs/playerRegionResponse" },
+    { "$ref": "#/$defs/registrySnapshotRequest" },
+    { "$ref": "#/$defs/registrySnapshotResponse" }
+  ],
+  "$defs": {
+    "serverHello": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "modId", "gameVersion", "neoForgeVersion", "modVersion"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "server_hello" },
+        "modId": { "const": "minecraftaibridge" },
+        "gameVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "neoForgeVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "modVersion": { "type": "string", "minLength": 1, "maxLength": 32 }
+      }
+    },
+    "statusRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "status_request" },
+        "requestId": { "type": "string", "format": "uuid" }
+      }
+    },
+    "worldInfoRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "world_info_request" },
+        "requestId": { "type": "string", "format": "uuid" }
+      }
+    },
+    "playerStateRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "player_state_request" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "playerName": { "type": "string", "minLength": 1, "maxLength": 16 }
+      }
+    },
+    "playerInventoryRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "player_inventory_request" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "playerName": { "type": "string", "minLength": 1, "maxLength": 16 }
+      }
+    },
+    "blockStateRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "dimension", "x", "y", "z"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "block_state_request" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "dimension": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[a-z0-9_.-]+:[a-z0-9/._-]+$"
+        },
+        "x": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
+        "y": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
+        "z": { "type": "integer", "minimum": -30000000, "maximum": 30000000 }
+      }
+    },
+    "playerRegionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "player_region_request" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "playerName": { "type": "string", "minLength": 1, "maxLength": 16 }
+      }
+    },
+    "statusResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "status"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "status_response" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "status": { "$ref": "#/$defs/minecraftStatus" }
+      }
+    },
+    "worldInfoResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "worldInfo"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "world_info_response" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "worldInfo": { "$ref": "#/$defs/worldInfo" }
+      }
+    },
+    "playerStateResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "player", "error", "observedAt"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "player_state_response" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "player": {
+          "anyOf": [
+            { "$ref": "#/$defs/playerState" },
+            { "type": "null" }
+          ]
+        },
+        "error": {
+          "enum": ["no_players_online", "player_name_required", "player_not_found", null]
+        },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "playerInventoryResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "player", "error", "observedAt"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "player_inventory_response" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "player": {
+          "anyOf": [
+            { "$ref": "#/$defs/playerInventory" },
+            { "type": "null" }
+          ]
+        },
+        "error": {
+          "enum": ["no_players_online", "player_name_required", "player_not_found", null]
+        },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "blockStateResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "block", "error", "observedAt"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "block_state_response" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "block": {
+          "anyOf": [
+            { "$ref": "#/$defs/blockState" },
+            { "type": "null" }
+          ]
+        },
+        "error": {
+          "enum": [
+            "invalid_dimension",
+            "dimension_not_found",
+            "coordinates_out_of_range",
+            "out_of_build_height",
+            "chunk_not_loaded",
+            "server_unavailable",
+            null
+          ]
+        },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "playerRegionResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "region", "error", "observedAt"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "player_region_response" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "region": {
+          "anyOf": [
+            { "$ref": "#/$defs/playerRegion" },
+            { "type": "null" }
+          ]
+        },
+        "error": {
+          "enum": ["no_players_online", "player_name_required", "player_not_found", "server_unavailable", null]
+        },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "registrySnapshotRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "kind", "page", "pageSize"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "registry_snapshot_request" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "kind": { "enum": ["mods", "items", "blocks", "tags", "recipes"] },
+        "page": { "type": "integer", "minimum": 0 },
+        "pageSize": { "type": "integer", "minimum": 1, "maximum": 50 }
+      }
+    },
+    "registrySnapshotResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "snapshot", "error", "observedAt"],
+      "properties": {
+        "protocolVersion": { "const": 1 },
+        "type": { "const": "registry_snapshot_response" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "snapshot": {
+          "anyOf": [
+            { "$ref": "#/$defs/registrySnapshot" },
+            { "type": "null" }
+          ]
+        },
+        "error": {
+          "enum": ["server_unavailable", "invalid_kind", "page_out_of_range", null]
+        },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "registryEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "registrySnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "page", "pageSize", "total", "entries", "observedAt"],
+      "properties": {
+        "kind": { "enum": ["mods", "items", "blocks", "tags", "recipes"] },
+        "page": { "type": "integer", "minimum": 0 },
+        "pageSize": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "total": { "type": "integer", "minimum": 0 },
+        "entries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/registryEntry" },
+          "maxItems": 50
+        },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "playerRegion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dimension", "centerX", "centerY", "centerZ", "blocks", "blocksTruncated"],
+      "properties": {
+        "dimension": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[a-z0-9_.-]+:[a-z0-9/._-]+$" },
+        "centerX": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
+        "centerY": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
+        "centerZ": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
+        "blocks": { "type": "array", "maxItems": 75, "items": { "$ref": "#/$defs/regionBlock" } },
+        "blocksTruncated": { "type": "boolean" }
+      }
+    },
+    "regionBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z", "status", "blockId", "isAir"],
+      "properties": {
+        "x": { "type": "integer", "minimum": -30000002, "maximum": 30000002 },
+        "y": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
+        "z": { "type": "integer", "minimum": -30000002, "maximum": 30000002 },
+        "status": { "enum": ["loaded", "chunk_not_loaded", "out_of_build_height", "coordinates_out_of_range", "block_id_too_long"] },
+        "blockId": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[a-z0-9_.-]+:[a-z0-9/._-]+$" },
+            { "type": "null" }
+          ]
+        },
+        "isAir": { "type": ["boolean", "null"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "loaded" } } },
+          "then": {
+            "properties": {
+              "blockId": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[a-z0-9_.-]+:[a-z0-9/._-]+$" },
+              "isAir": { "type": "boolean" }
+            }
+          },
+          "else": {
+            "properties": {
+              "blockId": { "type": "null" },
+              "isAir": { "type": "null" }
+            }
+          }
+        }
+      ]
+    },
+    "worldInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["onlinePlayers", "dimensions", "dimensionsTruncated", "observedAt"],
+      "properties": {
+        "onlinePlayers": { "type": "integer", "minimum": 0 },
+        "dimensions": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/dimensionInfo" }
+        },
+        "dimensionsTruncated": { "type": "boolean" },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "dimensionInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dimension", "gameTime", "dayTime", "raining", "thundering", "playerCount"],
+      "properties": {
+        "dimension": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "gameTime": { "type": "integer" },
+        "dayTime": { "type": "integer" },
+        "raining": { "type": "boolean" },
+        "thundering": { "type": "boolean" },
+        "playerCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "playerState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "dimension", "x", "y", "z", "yaw", "pitch", "health", "maxHealth", "foodLevel", "experienceLevel"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "dimension": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "yaw": { "type": "number" },
+        "pitch": { "type": "number" },
+        "health": { "type": "number", "minimum": 0 },
+        "maxHealth": { "type": "number", "exclusiveMinimum": 0 },
+        "foodLevel": { "type": "integer", "minimum": 0, "maximum": 20 },
+        "experienceLevel": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "playerInventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "items", "itemsTruncated"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "items": {
+          "type": "array",
+          "maxItems": 41,
+          "items": { "$ref": "#/$defs/inventoryItem" }
+        },
+        "itemsTruncated": { "type": "boolean" }
+      }
+    },
+    "inventoryItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slotType", "slot", "itemId", "count"],
+      "properties": {
+        "slotType": { "enum": ["main", "armor", "offhand"] },
+        "slot": { "type": "integer", "minimum": 0, "maximum": 35 },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[a-z0-9_.-]+:[a-z0-9/._-]+$"
+        },
+        "count": { "type": "integer", "minimum": 1 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "slotType": { "const": "armor" } } },
+          "then": { "properties": { "slot": { "maximum": 3 } } }
+        },
+        {
+          "if": { "properties": { "slotType": { "const": "offhand" } } },
+          "then": { "properties": { "slot": { "maximum": 0 } } }
+        }
+      ]
+    },
+    "blockState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dimension",
+        "x",
+        "y",
+        "z",
+        "blockId",
+        "isAir",
+        "properties",
+        "propertiesTruncated"
+      ],
+      "properties": {
+        "dimension": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[a-z0-9_.-]+:[a-z0-9/._-]+$"
+        },
+        "x": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
+        "y": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
+        "z": { "type": "integer", "minimum": -30000000, "maximum": 30000000 },
+        "blockId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[a-z0-9_.-]+:[a-z0-9/._-]+$"
+        },
+        "isAir": { "type": "boolean" },
+        "properties": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/blockProperty" }
+        },
+        "propertiesTruncated": { "type": "boolean" }
+      }
+    },
+    "blockProperty": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "value"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "value": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "minecraftStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "connected",
+        "gameVersion",
+        "neoForgeVersion",
+        "modVersion",
+        "serverType",
+        "onlinePlayers",
+        "maxPlayers",
+        "uptimeSeconds",
+        "observedAt"
+      ],
+      "properties": {
+        "connected": { "const": true },
+        "gameVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "neoForgeVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "modVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "serverType": { "enum": ["dedicated", "integrated"] },
+        "onlinePlayers": { "type": "integer", "minimum": 0 },
+        "maxPlayers": { "type": "integer", "minimum": 1 },
+        "uptimeSeconds": { "type": "integer", "minimum": 0 },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

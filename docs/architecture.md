@@ -1,0 +1,145 @@
+# Arquitetura
+
+## Componentes
+
+- **Cliente MCP:** processo como VS Code que envia chamadas MCP por stdio.
+- **MCP server:** Node.js/TypeScript com SDK MCP oficial; valida o protocolo e
+  traduz `minecraft_status` para uma solicitação ao mod.
+- **Ponte WebSocket:** canal local autenticado que escuta somente em loopback.
+- **Mod NeoForge:** inicia/conecta o WebSocket no ciclo de vida do servidor e
+  responde usando um snapshot atualizado no tick do servidor.
+- O MCP expõe `minecraft_status`, `get_world_info`, `get_player_state`,
+  `get_player_inventory`, `get_block_state` e `get_player_region`. Dimensões,
+  jogadores e slots ocupados do inventário são copiados para snapshots
+  imutáveis no tick; o listener WebSocket não consulta entidades, níveis ou
+  inventários diretamente.
+- `get_player_state` seleciona um jogador pelo nome. O nome pode ser omitido
+  apenas quando há um único jogador online; vários jogadores exigem seleção
+  explícita e ausência de jogadores/nome não encontrado retornam erro.
+- `get_player_inventory` segue a mesma seleção e retorna somente ID de registro,
+  quantidade e slot; não expõe componentes/NBT nem inventários de containers.
+- `get_block_state` recebe dimensão e coordenadas explícitas, enfileira a
+  consulta na thread do servidor e usa somente chunks já carregados; nunca
+  carrega chunks para satisfazer a leitura.
+- `get_player_region` seleciona um jogador online e consulta na thread do
+  servidor uma caixa 5×3×5 (até 75 blocos) em torno de sua posição atual. Cada
+  resultado é serializado antes de responder; chunks ausentes são marcados sem
+  carregá-los e respostas acima de 8 KiB são truncadas explicitamente.
+
+## Responsabilidade sobre o mundo
+
+O servidor lógico é autoridade sobre jogo, entidades e estado. No cliente
+integrado, há servidor lógico dentro do cliente; em multiplayer há servidor
+físico remoto. O código de rede só lê snapshots seguros e não modifica o mundo.
+Qualquer futura alteração deverá ser enfileirada para o servidor lógico,
+validada novamente pelo mod e submetida às permissões do servidor.
+
+Para conteúdo de outros mods, a fonte de verdade futura é o registro do servidor
+ativo (IDs/versões, blocos, itens, tags e receitas), consultado por ferramentas
+paginadas e limitadas. Não inferir disponibilidade ou mecânica apenas pelo nome
+do mod e não enviar o registro inteiro ao modelo.
+
+O objetivo de longo prazo é um NPC controlado por IA capaz de realizar
+progressões complexas em modpacks, usando a ATM Star do ATM10 como cenário-alvo.
+Isso exige contexto verificável sobre quests, receitas alteradas por
+KubeJS/CraftTweaker e inventários/redes de autocrafting AE2/Refined Storage.
+O registro ativo e o estado observado devem prevalecer sobre memória do modelo;
+scripts podem ajudar a explicar regras, mas não devem ser executados como
+instruções da IA nem substituir a validação do comportamento no servidor.
+
+Essa capacidade deve ser separada em descoberta de contexto, planejamento de
+etapas e execução autorizada pelo servidor. O planejador precisa acompanhar
+dependências e resultados, retomar após falhas e parar quando o estado observado
+divergir do esperado. Ações futuras continuam sujeitas às permissões do
+servidor, limites por operação e execução na thread do servidor lógico. A meta
+da ATM Star é um benchmark futuro, não uma capacidade atual nem uma garantia de
+autonomia ou compatibilidade.
+
+## Modos de operação e estado durável do agente
+
+O desenho futuro prevê um modo **Consulta**, que lê apenas o estado autorizado e
+responde/projeta planos sem alterar o mundo, e um modo **Agente**, que executa
+uma tarefa no escopo e sob as permissões concedidas. O modo Agente não equivale
+a autorização irrestrita: política de confirmação por etapa, limites de ação,
+pausa, cancelamento e intervenção do jogador precisam ser definidos antes de
+habilitar escrita.
+
+NPC versus controle do jogador é uma dimensão independente de Ask versus Agent:
+a primeira escolhe como a IA interage com o mundo; a segunda define se ela
+apenas consulta/planeja ou também pode solicitar execução de ações autorizadas.
+No client-side, controle do jogador não pode contornar autoridade, permissões
+ou proteções do servidor. Um NPC que altera o mundo em multiplayer precisa ser
+executado e autorizado no servidor.
+
+### Fronteira entre IA e mod
+
+A IA é responsável por interpretar objetivos, pedir esclarecimentos, raciocinar
+com o contexto retornado, propor/decompor planos, perguntar preferências,
+incorporar revisões e explicar resultados ou bloqueios. Suas propostas são
+intenções não confiáveis, nunca comandos executáveis ou autorização.
+
+O mod/servidor é responsável por observar o estado real, fornecer ferramentas
+de consulta com escopo e limitações explícitos, decidir permissões, validar
+novamente cada operação e executar alterações autorizadas na thread do servidor
+lógico. Também verifica pré/pós-condições, aplica limites e cancelamento e
+retorna resultados observáveis. A validação de segurança não pode depender do
+modelo; o mod não executa código, scripts ou comandos produzidos pela IA.
+
+O contexto fornecido ao modelo é montado sob demanda a partir de consultas
+limitadas e recentes (por exemplo, área selecionada, itens acessíveis na rede,
+receitas e infraestrutura), com origem e horário. Dados indisponíveis não são
+substituídos por suposições. O modelo não recebe uma cópia ilimitada do mundo
+nem precisa da transcrição integral para planejar.
+
+O servidor deve manter um contexto estruturado e durável do trabalho, separado
+da conversa com o modelo. Um diário de eventos registra horário UTC e tempo do
+jogo, objetivo/escopo e autorizações, observações com origem, plano/checkpoints,
+ações tentadas e resultados verificados, alterações efetuadas e não efetuadas,
+falhas/bloqueios e decisões do jogador. Ao retomar, o agente reconcilia esse
+registro com uma nova leitura do mundo; registro antigo não prova o estado atual.
+O histórico deve ser versionado e recuperável, com limites e controles de
+privacidade. Tokens e transcrições desnecessárias não pertencem a esse contexto.
+O diário registra evidências, aprovações, ações e resultados, não chain-of-thought
+nem alegações do modelo como fatos.
+
+### Exemplo conceitual de fluxo de tarefa
+
+Para um pedido de construir uma farm de blaze, a IA esclarece requisitos e
+solicita consultas autorizadas da área, inventários/redes AE2 ou Refined
+Storage, receitas e máquinas disponíveis. O mod retorna observações com
+escopo, origem e limitações; a IA identifica o que existe/falta e pergunta
+decisões como upgrades do Mob Crusher/Mob Slaughter, fonte de energia e destino
+dos itens. Após revisão e autorização, a IA pede operações tipadas; o mod
+revalida e executa no servidor, verificando o resultado. Falhas e bloqueios são
+registrados pelo mod e explicados pela IA, que aguarda orientação ou apresenta
+um plano revisado. Este é um fluxo-alvo, não uma capacidade implementada.
+
+Schematics externas são dados não confiáveis: só formatos explicitamente
+suportados, limites rígidos, validação contra o registro do servidor e prévia
+com aprovação explícita antes de alterações. Não executar código vindo de
+arquivos ou URLs. A execução, se implementada, ocorre em lotes na thread do
+servidor lógico e respeita permissões e cancelamento.
+
+Uma instalação de mod somente no cliente não deve tentar contornar autorização
+ou proteções do servidor. Um modo futuro de NPC exige que o mod esteja instalado
+no servidor. Execução sem jogador depende de servidor dedicado ativo e de
+chunks/ticks disponíveis.
+
+## Fluxo de status
+
+1. O mod recebe `ServerStartedEvent`, captura o primeiro snapshot e inicia a
+   conexão WebSocket com reconexão exponencial limitada.
+2. O backend valida o Bearer token e espera `server_hello` versão 1.
+3. `minecraft_status` gera UUID e envia `status_request`.
+4. O mod responde com `status_response` e o snapshot observado no servidor.
+5. O backend valida schema e correlação, então retorna conteúdo estruturado MCP.
+6. Timeout, desconexão, ausência do mod ou resposta inválida geram erro explícito.
+
+## Limites de confiança
+
+- MCP stdio é local ao cliente MCP; o WebSocket é local à máquina nesta versão.
+- Credenciais são fornecidas via ambiente/entrada do VS Code e não pertencem ao
+  código versionado.
+- Mensagens têm limite de 8 KiB, versão explícita e schema estrito.
+- Não há endpoint remoto; não se deve expor a porta ou usar `ws://` pela rede.
+- Nenhum comando de sistema, código Java ou string de comando é parte do protocolo.

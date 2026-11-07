@@ -1,0 +1,15 @@
+.gradle/
+build/
+bin/
+run/
+node_modules/
+apps/mcp-server/dist/
+apps/mcp-server/coverage/
+test-environment/**
+.env
+.env.*
+!.env.example
+.vscode/.ropeproject/
+.vscode/launch.json
+.vscode/mcp.json
+.eclipse/configurations/
