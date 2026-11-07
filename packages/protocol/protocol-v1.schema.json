@@ -34,7 +34,8 @@
         "modId": { "const": "minecraftaibridge" },
         "gameVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
         "neoForgeVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "modVersion": { "type": "string", "minLength": 1, "maxLength": 32 }
+        "modVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "schematicsDirectory": { "type": "string", "minLength": 1, "maxLength": 1024 }
       }
     },
     "statusRequest": {

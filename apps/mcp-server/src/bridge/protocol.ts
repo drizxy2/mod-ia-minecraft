@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { basename, isAbsolute, normalize } from "node:path";
 
 export const PROTOCOL_VERSION = 1;
 
@@ -14,6 +15,17 @@ export const serverHelloSchema = z
     gameVersion: z.string().min(1).max(32),
     neoForgeVersion: z.string().min(1).max(32),
     modVersion: z.string().min(1).max(32),
+    schematicsDirectory: z
+      .string()
+      .min(1)
+      .max(1_024)
+      .optional()
+      .refine(
+        (directory) =>
+          directory === undefined ||
+          (isAbsolute(directory) && basename(normalize(directory)) === "schematics"),
+        "schematicsDirectory must be an absolute path ending in schematics",
+      ),
   })
   .strict();
 

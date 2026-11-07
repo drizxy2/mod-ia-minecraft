@@ -19,9 +19,11 @@
   retorna dimensões e contagens paginadas. Descarta campos NBT de entidades/
   blocos sem incluí-los na resposta, não baixa arquivos e não altera o mundo.
 - No início do mod no cliente físico, a pasta `<diretório da instância>/schematics`
-  é criada caso ainda não exista. Isso não roda em servidor dedicado e não dá
-  ao MCP acesso automático ao diretório: configure `MINECRAFT_SCHEMATICS_DIR`
-  no processo MCP com o caminho da instância local.
+  é criada caso ainda não exista. No servidor integrado, o caminho dessa pasta
+  é anunciado no handshake local autenticado e o MCP o usa para
+  `inspect_schematic` quando `MINECRAFT_SCHEMATICS_DIR` não está definido.
+  Servidores dedicados não anunciam um caminho de cliente; o override continua
+  disponível para configurar manualmente uma pasta local ao MCP.
 - `get_player_state` seleciona um jogador pelo nome. O nome pode ser omitido
   apenas quando há um único jogador online; vários jogadores exigem seleção
   explícita e ausência de jogadores/nome não encontrado retornam erro.

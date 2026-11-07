@@ -19,6 +19,7 @@ import {
   questSnapshotResponseSchema,
   recipeSnapshotRequestSchema,
   recipeSnapshotResponseSchema,
+  serverHelloSchema,
   statusRequestSchema,
   worldInfoSchema,
 } from "./protocol.js";
@@ -64,6 +65,32 @@ test("requires a UUID request id and the supported protocol version", () => {
       protocolVersion: 2,
       type: "status_request",
       requestId: "not-a-uuid",
+    }).success,
+    false,
+  );
+});
+
+test("accepts only absolute client schematic directory paths ending in schematics", () => {
+  const hello = {
+    protocolVersion: 1,
+    type: "server_hello",
+    modId: "minecraftaibridge",
+    gameVersion: "1.21.1",
+    neoForgeVersion: "21.1.215",
+    modVersion: "0.1.0",
+  };
+  assert.equal(serverHelloSchema.safeParse(hello).success, true);
+  assert.equal(
+    serverHelloSchema.safeParse({
+      ...hello,
+      schematicsDirectory: "relative\\schematics",
+    }).success,
+    false,
+  );
+  assert.equal(
+    serverHelloSchema.safeParse({
+      ...hello,
+      schematicsDirectory: "C:\\instance\\config",
     }).success,
     false,
   );

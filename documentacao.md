@@ -284,9 +284,11 @@ nem carregar plugins/código da schematic.
 
 Ao iniciar o mod no cliente físico, ele cria
 `<diretório da instância>/schematics` se a pasta não existir. O servidor MCP
-continua lendo arquivos localmente e precisa receber esse mesmo caminho por
-`MINECRAFT_SCHEMATICS_DIR`; iniciar apenas um servidor Minecraft dedicado não
-cria a pasta. A criação não carrega nem aplica a schematic ao mundo.
+continua lendo arquivos localmente; no mundo integrado, o mod anuncia esse
+caminho pela ponte local autenticada e o MCP o usa sem configuração manual.
+`MINECRAFT_SCHEMATICS_DIR` continua como override. Um servidor dedicado não
+anuncia nem cria a pasta do cliente. A criação não carrega nem aplica a
+schematic ao mundo.
 
 Download externo e aplicação no mundo continuam não implementados. Qualquer
 aplicação futura exige validação contra o registro do servidor, prévia e
@@ -394,7 +396,7 @@ malware local.
 | `MINECRAFT_BRIDGE_TOKEN` | MCP e Minecraft | obrigatória; mínimo 32 caracteres |
 | `MINECRAFT_BRIDGE_PORT` | MCP | `8765` |
 | `MINECRAFT_BRIDGE_URL` | Minecraft | `ws://127.0.0.1:8765` |
-| `MINECRAFT_SCHEMATICS_DIR` | MCP | opcional; a pasta `<diretório da instância>/schematics` é criada pelo mod no cliente |
+| `MINECRAFT_SCHEMATICS_DIR` | MCP | opcional; override da pasta descoberta automaticamente no cliente integrado |
 
 O mod só aceita WebSocket sem TLS para loopback. `wss://` é permitido para uma
 implantação remota, mas o backend deste projeto só escuta loopback; rede
@@ -440,9 +442,10 @@ retornam erro, nunca valores simulados.
   Nenhum servidor Minecraft foi iniciado para esta validação.
 - `.\gradlew.bat build --no-daemon`: compilação NeoForge passou; JAR verificado
   contém classes do mod e `META-INF/neoforge.mods.toml`.
-- A criação client-side de `<diretório da instância>/schematics` foi compilada
-  com `.\gradlew.bat build`; o carregamento em um cliente Minecraft ainda não
-  foi validado em runtime.
+- A criação client-side e o anúncio autenticado do diretório de schematics no
+  mundo integrado foram compilados; a descoberta automática foi testada via
+  MCP com fixture temporária. A inicialização no cliente Minecraft ainda não
+  foi validada em runtime.
 - `.vscode/mcp.json`: JSON validado.
 - **Concluído:** consulta end-to-end ao status real via MCP. Em 2026-11-04,
   o usuário confirmou resposta real: servidor `dedicated`, Minecraft `1.21.1`,

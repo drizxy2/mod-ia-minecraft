@@ -8,7 +8,8 @@ servidor Minecraft com o mod NeoForge. As ferramentas atuais são
 `get_recipe_snapshot`. `inspect_schematic` faz prévia local de schematics; todas
 são somente leitura e nenhuma altera o mundo.
 Ao iniciar no cliente físico, o mod cria `<diretório da instância>/schematics`;
-o processo MCP ainda precisa apontar `MINECRAFT_SCHEMATICS_DIR` para essa pasta.
+no mundo integrado o MCP descobre essa pasta pela ponte local autenticada.
+`MINECRAFT_SCHEMATICS_DIR` segue disponível como override.
 
 O conjunto validado cobre status do servidor, mundo, estado do jogador,
 inventário, bloco isolado, região do jogador e snapshot paginado de registros

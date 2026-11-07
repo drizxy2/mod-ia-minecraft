@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtemp, open, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, open, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { gzipSync } from "node:zlib";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import WebSocket from "ws";
 import { startBridgeSocketServer } from "../bridge/socket-server.js";
 import { createMcpServer } from "../mcp-server.js";
 import { inspectSchematic, SchematicInspectionError } from "./schematic-reader.js";
@@ -258,6 +259,61 @@ test("exposes the schematic preview as a local MCP tool without a connected Mine
     const result = await client.callTool({
       name: "inspect_schematic",
       arguments: { fileName: "tree.schem", page: 0, pageSize: 10 },
+    });
+
+    test("uses the authenticated integrated client schematic directory when no override is set", async () => {
+      const samples = await createSamples();
+      const instanceDirectory = await mkdtemp(join(tmpdir(), "minecraft-ai-bridge-instance-"));
+      const schematicsDirectory = join(instanceDirectory, "schematics");
+      await mkdir(schematicsDirectory);
+      await copyFile(join(samples.directory, "tree.schem"), join(schematicsDirectory, "tree.schem"));
+
+      const bridge = await startBridgeSocketServer(TOKEN, 0);
+      const socket = new WebSocket(`ws://127.0.0.1:${bridge.port}`, {
+        headers: { Authorization: `Bearer ${TOKEN}` },
+      });
+      const server = createMcpServer(bridge.state, undefined);
+      const client = new Client({ name: "schematic-auto-directory-test", version: "1.0.0" });
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      try {
+        await new Promise<void>((resolve, reject) => {
+          socket.once("open", resolve);
+          socket.once("error", reject);
+        });
+        socket.send(JSON.stringify({
+          protocolVersion: 1,
+          type: "server_hello",
+          modId: "minecraftaibridge",
+          gameVersion: "1.21.1",
+          neoForgeVersion: "21.1.215",
+          modVersion: "0.1.0",
+          schematicsDirectory,
+        }));
+        const connectedDeadline = Date.now() + 2_000;
+        while (!bridge.state.isConnected && Date.now() < connectedDeadline) {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+        assert.equal(bridge.state.schematicsDirectory, schematicsDirectory);
+
+        await server.connect(serverTransport);
+        await client.connect(clientTransport);
+        const result = await client.callTool({
+          name: "inspect_schematic",
+          arguments: { fileName: "tree.schem", page: 0, pageSize: 10 },
+        });
+        assert.equal(result.isError, undefined);
+        assert.deepEqual(result.structuredContent, {
+          snapshot: await inspectSchematic(schematicsDirectory, "tree.schem", 0, 10),
+          error: null,
+        });
+      } finally {
+        await client.close();
+        await server.close();
+        socket.close();
+        await bridge.close();
+        await samples.cleanup();
+        await rm(instanceDirectory, { recursive: true, force: true });
+      }
     });
     assert.equal(result.isError, undefined);
     assert.deepEqual(result.structuredContent, {

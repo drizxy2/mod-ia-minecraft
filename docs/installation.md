@@ -57,15 +57,16 @@ O backend escuta em `127.0.0.1:8765`. A variável opcional
 endereço que o mod tenta conectar. Nesta versão não há configuração de host
 remoto segura; mantenha a ponte no loopback.
 
-Para habilitar `inspect_schematic`, inicie o mod no cliente Minecraft uma vez:
-ele cria `<diretório da instância>/schematics` se necessário. Coloque os arquivos
-nessa pasta e defina `MINECRAFT_SCHEMATICS_DIR` no ambiente do processo MCP com
-o caminho completo da pasta. No Windows, configure a variável no ambiente do
-usuário e reabra o VS Code. A ferramenta aceita apenas nomes de arquivo dentro
-desse diretório; não recebe caminhos arbitrários, não baixa arquivos e nunca
-aplica blocos ao mundo. Formatos aceitos: `.litematic`, `.schematic`, `.schem`
-e `.nbt`. A criação da pasta é client-side; iniciar um servidor dedicado não a
-cria.
+Para habilitar `inspect_schematic` no cliente integrado, inicie o mod no
+Minecraft uma vez: ele cria `<diretório da instância>/schematics` e anuncia o
+caminho ao MCP local pela ponte autenticada. Depois coloque os arquivos nessa
+pasta; não é necessário configurar manualmente uma variável. O MCP usa
+`MINECRAFT_SCHEMATICS_DIR` como override, se definido. Em servidor dedicado,
+configure esse override para uma pasta acessível localmente ao processo MCP; o
+servidor dedicado não anuncia nem cria a pasta de schematics do cliente.
+A ferramenta aceita apenas nomes de arquivo dentro do diretório escolhido; não
+recebe caminhos arbitrários, não baixa arquivos e nunca aplica blocos ao mundo.
+Formatos aceitos: `.litematic`, `.schematic`, `.schem` e `.nbt`.
 
 ## Teste
 

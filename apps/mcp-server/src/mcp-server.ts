@@ -15,7 +15,7 @@ import {
 
 export function createMcpServer(
   bridgeState: BridgeState,
-  schematicDirectory = process.env.MINECRAFT_SCHEMATICS_DIR,
+  configuredSchematicDirectory = process.env.MINECRAFT_SCHEMATICS_DIR,
 ): McpServer {
   const server = new McpServer({
     name: "minecraft-ai-bridge",
@@ -435,7 +435,7 @@ export function createMcpServer(
     async ({ fileName, page = 0, pageSize = 20 }) => {
       try {
         const snapshot = await inspectSchematic(
-          schematicDirectory,
+          configuredSchematicDirectory ?? bridgeState.schematicsDirectory,
           fileName,
           page,
           pageSize,

@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.neoforged.fml.loading.FMLPaths;
 
 import java.lang.reflect.Method;
 import java.net.URI;
@@ -1497,6 +1498,14 @@ public final class MinecraftBridgeClient implements AutoCloseable {
             hello.addProperty("gameVersion", MinecraftAIBridge.MINECRAFT_VERSION);
             hello.addProperty("neoForgeVersion", MinecraftAIBridge.NEOFORGE_VERSION);
             hello.addProperty("modVersion", MinecraftAIBridge.MOD_VERSION);
+            MinecraftServer activeServer = server;
+            if (activeServer != null && !activeServer.isDedicatedServer()) {
+                hello.addProperty(
+                        "schematicsDirectory",
+                        FMLPaths.GAMEDIR.get().resolve("schematics")
+                                .toAbsolutePath().normalize().toString()
+                );
+            }
             socket.sendText(GSON.toJson(hello), true);
             socket.request(1);
         }

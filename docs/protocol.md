@@ -19,9 +19,17 @@ O mod abre WebSocket para `ws://127.0.0.1:8765` por padrão e envia
   "modId": "minecraftaibridge",
   "gameVersion": "1.21.1",
   "neoForgeVersion": "21.1.215",
-  "modVersion": "0.1.0"
+  "modVersion": "0.1.0",
+  "schematicsDirectory": "C:\\Users\\Player\\AppData\\Roaming\\.minecraft\\versions\\Neoforge limpo\\schematics"
 }
 ```
+
+`schematicsDirectory` é opcional e só é anunciado pelo servidor integrado
+quando o mod está rodando no cliente físico. O MCP valida que seja um caminho
+absoluto terminado em `schematics` e o usa para `inspect_schematic` quando
+`MINECRAFT_SCHEMATICS_DIR` não foi definido. O caminho trafega pela conexão
+local autenticada; ele não é enviado ao modelo por si só. Servidores dedicados
+não anunciam esse diretório de cliente.
 
 ## Solicitação de status
 

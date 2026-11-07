@@ -47,6 +47,10 @@ export class BridgeState {
   private hello: ServerHello | undefined;
   private readonly pending = new Map<string, PendingRequest>();
 
+  get schematicsDirectory(): string | undefined {
+    return this.hello?.schematicsDirectory;
+  }
+
   get isConnected(): boolean {
     return this.socket?.readyState === WebSocket.OPEN && this.hello !== undefined;
   }

@@ -18,10 +18,11 @@ indisponibilidade explícita quando o mod não está conectado.
 
 `inspect_schematic` é uma leitura local independente da conexão com Minecraft.
 Ao iniciar o mod no cliente físico, ele cria `<diretório da instância>/schematics`
-se necessário. Defina `MINECRAFT_SCHEMATICS_DIR` no processo MCP para esse
-caminho; a ferramenta recebe somente o nome do arquivo. Essa inicialização
-client-side não roda em servidor dedicado. Testes do parser usam arquivos
-temporários e nunca iniciam nem modificam mundos Minecraft.
+se necessário. No mundo integrado, o caminho é descoberto pelo MCP no handshake
+autenticado, sem variável adicional; `MINECRAFT_SCHEMATICS_DIR` permanece como
+override. A ferramenta recebe somente o nome do arquivo. Servidor dedicado não
+anuncia a pasta do cliente. Testes do parser usam arquivos temporários e nunca
+iniciam nem modificam mundos Minecraft.
 
 `runServer` usa um diretório de execução de desenvolvimento e pode exigir
 aceitação da EULA. Não automatize aceite para uma instalação de produção.
