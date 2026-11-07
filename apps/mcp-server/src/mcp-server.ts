@@ -200,7 +200,7 @@ export function createMcpServer(
     {
       title: "Minecraft block state",
       description:
-        "Inspects one block at explicit integer coordinates in a loaded dimension. Read-only; it never loads chunks or explores the world. Returns an explicit error if the dimension, height, or chunk is unavailable.",
+        "Inspects one block at explicit integer coordinates in a loaded dimension. Read-only; it never loads chunks or explores the world. Before proposing a block batch, inspect every target position and use these observed states to explain the exact effect; after approval, inspect the affected positions again. Returns an explicit error if the dimension, height, or chunk is unavailable.",
       inputSchema: {
         dimension: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/),
         x: z.number().int().safe().min(-30_000_000).max(30_000_000),
@@ -259,7 +259,7 @@ export function createMcpServer(
     {
       title: "Propose Minecraft block changes",
       description:
-        "Prepares a read-only preview of at most 8 block changes. It never edits the world. The server operator must enable writes with /minecraftaibridge writes enable and explicitly approve this exact batch in Minecraft with /minecraftaibridge approve <batchId> before any changes occur.",
+        "Prepares a read-only preview of 1 to 8 block changes; group a coherent small action in one batch instead of proposing known changes one block at a time. Before proposing, inspect every target position. After the proposal returns, explain the observed-to-target changes and intended effect to the user before requesting approval of its exact batch ID. This tool never edits the world or approves a proposal. Only after presenting the exact preview may the server operator enable writes with /minecraftaibridge writes enable and explicitly approve this batch ID in Minecraft with /minecraftaibridge approve <batchId>. After explicit approval, check the batch status and reread affected blocks before reporting the result or planning another batch. This does not move the player.",
       inputSchema: {
         dimension: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/),
         changes: z.array(blockBatchChangeSchema).min(1).max(8),
@@ -313,7 +313,7 @@ export function createMcpServer(
     {
       title: "Minecraft block batch status",
       description:
-        "Checks whether a proposed block batch is awaiting operator approval, applied, rejected, expired, partially applied, or unavailable. Read-only.",
+        "Read-only status for one proposed batch. After the operator explicitly approves or rejects the exact batch in Minecraft, check this status and reread every affected block before reporting the result or proposing follow-up changes. An awaiting_approval status does not mean changes were applied; never approve on the operator's behalf.",
       inputSchema: { batchId: z.string().uuid() },
       outputSchema: {
         batchId: z.string().uuid(),

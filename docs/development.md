@@ -17,6 +17,14 @@ ferramentas (dez de consulta e duas de proposta/estado de alteração de blocos)
 também confirma que o MCP retorna indisponibilidade explícita quando o mod não
 está conectado. O smoke test não aprova nem executa alterações no mundo.
 
+Ao orientar uma ação de blocos, leia primeiro todas as posições-alvo e planeje
+um lote coeso de até oito mudanças. Apresente os estados observados, destinos e
+efeito pretendido antes de solicitar aprovação do ID exato pelo operador no
+Minecraft. Para ações maiores, cada lote requer aprovação independente e nova
+leitura do mundo antes da próxima etapa. Após aprovação, consulte o status e
+releia as posições afetadas; não presuma sucesso nem aprove em nome do operador.
+Não há controle automático do jogador.
+
 `inspect_schematic` é uma leitura local independente da conexão com Minecraft.
 Ao iniciar o mod no cliente físico, ele cria `<diretório da instância>/schematics`
 se necessário. No mundo integrado, o caminho é descoberto pelo MCP no handshake
@@ -83,7 +91,10 @@ aceitação da EULA. Não automatize aceite para uma instalação de produção.
   novamente imediatamente antes da execução. Atualizações de vizinhança podem
   afetar blocos adjacentes; proteções de claims de outros mods não são
   verificadas. Não valide essa escrita no ATM10 nem em qualquer mundo com
-  dados do usuário.
+  dados do usuário. Antes de pedir aprovação, consulte e explique os estados
+  atuais e destinos de todas as posições. Após a aprovação, consulte status e
+  estados novamente. Não aplique uma proposta ao mundo de teste sem autorização
+  explícita para o efeito específico.
 - Testes automatizados não devem escrever em mundos reais nem executar comandos
   do sistema.
 - Não registre tokens, payloads brutos ou nomes de jogadores.

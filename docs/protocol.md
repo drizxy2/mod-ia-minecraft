@@ -415,6 +415,27 @@ integra nem verifica proteções de claims de outros mods; use apenas em ambient
 confiável após revisar a prévia. Não há execução de comandos, scripts,
 schematics, NPC ou controle do jogador.
 
+### Fluxo recomendado para uma ação em lote
+
+Antes de propor uma ação pequena, consulte o estado atual de cada posição-alvo
+com `get_block_state`. Se uma posição estiver indisponível ou seu estado não
+for conhecido, não presuma o que existe ali. Agrupe em um único lote coeso as
+mudanças necessárias que caibam no limite de oito; por exemplo, para abrir uma
+passagem, liste todas as posições que seriam substituídas por ar. A resposta da
+proposta mostra os destinos, mas não inclui os estados de origem: explique ao
+usuário cada mudança observada (bloco atual → bloco de destino), a dimensão e
+coordenadas, e o efeito pretendido antes de pedir a um operador que aprove o ID
+exato no Minecraft. A chamada de proposta não é aprovação e não altera o mundo.
+
+Se a ação precisar de mais de oito mudanças, divida-a em lotes menores, cada
+qual com aprovação explícita independente. Releia o mundo antes de planejar
+cada etapa seguinte; não suponha que uma proposta ou etapa posterior ainda é
+segura após alterações intermediárias. Depois da aprovação explícita, consulte
+`get_block_batch_status` e releia as posições afetadas com `get_block_state`.
+Só reporte o resultado observado: `awaiting_approval` não significa aplicado,
+e falha ou aplicação parcial exige interromper e reavaliar antes de outra
+proposta. O agente não executa a aprovação nem movimenta o jogador.
+
 ## Resposta
 
 Mod para backend:

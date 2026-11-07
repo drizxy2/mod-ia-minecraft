@@ -57,6 +57,15 @@ test("requires bridge authentication and exposes block proposals and live status
     await client.connect(clientTransport);
 
     const tools = await client.listTools();
+    const proposalTool = tools.tools.find((tool) => tool.name === "propose_block_batch");
+    const batchStatusTool = tools.tools.find((tool) => tool.name === "get_block_batch_status");
+    const blockStateTool = tools.tools.find((tool) => tool.name === "get_block_state");
+    assert.match(proposalTool?.description ?? "", /coherent small action in one batch/i);
+    assert.match(proposalTool?.description ?? "", /before requesting approval of its exact batch ID/i);
+    assert.match(proposalTool?.description ?? "", /explicitly approve this batch ID in Minecraft/i);
+    assert.match(batchStatusTool?.description ?? "", /reread every affected block/i);
+    assert.match(batchStatusTool?.description ?? "", /never approve on the operator's behalf/i);
+    assert.match(blockStateTool?.description ?? "", /after approval, inspect the affected positions again/i);
     assert.deepEqual(
       tools.tools.map((tool) => tool.name),
       [

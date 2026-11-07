@@ -8,7 +8,10 @@ servidor Minecraft com o mod NeoForge. As ferramentas de consulta são
 `get_recipe_snapshot`. `inspect_schematic` faz prévia local de schematics.
 `propose_block_batch` propõe até oito alterações de blocos sem executá-las;
 `get_block_batch_status` consulta o estado. A alteração só ocorre após
-habilitação temporária e aprovação explícita de operador no Minecraft.
+prévia dos estados atuais e efeito pretendido, habilitação temporária e
+aprovação explícita de operador no Minecraft. Após aprovada, a alteração deve
+ser verificada pelo status e por novas leituras dos blocos. Isso não movimenta
+o jogador.
 Ao iniciar no cliente físico, o mod cria `<diretório da instância>/schematics`;
 no mundo integrado o MCP descobre essa pasta pela ponte local autenticada.
 `MINECRAFT_SCHEMATICS_DIR` segue disponível como override.

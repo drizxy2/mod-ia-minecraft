@@ -436,6 +436,15 @@ retornam erro, nunca valores simulados.
 
 ## Validação executada
 
+- Orientação segura de lotes: `npm test` passou com 22 testes, incluindo
+  verificações das descrições MCP para pré-leitura dos alvos, agrupamento,
+  aprovação explícita e reconsulta; `npm run build`, `npm run smoke:mcp` e
+  `.\gradlew.bat build --no-daemon` passaram. O smoke MCP confirmou a resposta
+  desconectada esperada, sem dados fictícios. A consulta ao MCP integrado do
+  servidor limpo não inicializou por `EADDRINUSE` na porta 8765; não foi
+  iniciada outra instância, nem criada/aprovada/aplicada uma proposta. A
+  validação in-game permanece pendente; ATM10 e scripts KubeJS/CraftTweaker
+  não foram iniciados.
 - `npm test`: testes MCP aprovados, cobrindo schemas, token incorreto (401),
   roundtrips de status e ferramentas de leitura MCP/WebSocket, erro sem mod e
   correlação de consultas concorrentes com respostas fora de ordem.
@@ -610,6 +619,19 @@ retornam erro, nunca valores simulados.
 - Modo agente cliente não pode contornar permissões/anti-cheat. Modo NPC exige
   mod no servidor. Nenhum desses modos está implementado ainda.
 
+### Uso seguro de propostas de blocos
+
+Antes de propor uma ação pequena, consultar cada posição-alvo e explicar os
+blocos observados, destinos e efeito pretendido. Agrupar mudanças coerentes em
+um lote de até oito blocos, em vez de propor alterações unitárias quando o
+conjunto necessário já é conhecido. A prévia da ferramenta informa destinos;
+os estados de origem precisam vir das consultas de leitura. Só depois de
+apresentar a prévia deve-se solicitar que um operador aprove o ID exato dentro
+do Minecraft. Cada lote exige aprovação explícita; o agente não aprova nem
+movimenta o jogador. Após a aprovação, consultar status e reler as posições
+afetadas. Se o estado não puder ser consultado, houver divergência, falha ou
+aplicação parcial, interromper e reavaliar antes de propor mais mudanças.
+
 ## Etapas e estado atual
 
 Este quadro é a referência rápida para retomar o desenvolvimento em outra
@@ -626,7 +648,7 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 6 | Descoberta paginada do conteúdo registrado: mods, itens, blocos, tags e receitas | **Concluída; `get_registry_snapshot` validada via MCP no servidor limpo após instalar o JAR atualizado** |
 | 7 | Prévia local de schematics como dados não confiáveis, com limites rígidos | Prévia read-only validada offline; criação da pasta pelo mod no cliente implementada e compilada, runtime client pendente; sem download ou aplicação no mundo |
 | 8 | Definir autorização, confirmação, limites e recuperação antes de qualquer escrita | Fluxo inicial definido para propostas limitadas de blocos; controles adicionais pendentes |
-| 9 | Ações restritas, tipadas, verificadas e executadas no servidor | Proposta/aprovação de até oito blocos implementada; testes/build passam; validação in-game isolada pendente |
+| 9 | Ações restritas, tipadas, verificadas e executadas no servidor | Proposta/aprovação de até oito blocos implementada; fluxo documentado para prévia coesa, aprovação explícita e reconsulta; validação in-game isolada pendente |
 | 10 | Planejar separadamente agente cliente e NPC, inclusive requisitos de servidor | Planejada |
 | 11 | Validar coexistência com ATM10 e outros conjuntos representativos | Fase final; pendente |
 | 12 | Implementar UI quando disponivel em onde ela esta sendo executada, por exemplo, pelo VS code usando a janela agents, a consulta retorna um menu interativo com opções de ações e informações do mundo, se usado o claude, verificar a disponibilidade de uma UI interativa dentro do claude, se não houver, retornar uma resposta textual com as opções de ações e informações do mundo se nao houver, retornar uma pergunta de esclarecimento se prefere que abra uma janela no navegador 
