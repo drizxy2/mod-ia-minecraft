@@ -3,8 +3,7 @@ import WebSocket from "ws";
 import {
   PROTOCOL_VERSION,
   blockStateRequestSchema,
-  blockBatchProposeRequestSchema,
-  blockBatchStatusRequestSchema,
+  blockBreakRequestSchema,
   bridgeMessageSchema,
   playerStateRequestSchema,
   playerInventoryRequestSchema,
@@ -16,7 +15,7 @@ import {
   worldInfoRequestSchema,
   type MinecraftStatus,
   type BlockState,
-  type BlockBatchChange,
+  type BlockBreakResult,
   type PlayerRegion,
   type PlayerState,
   type PlayerInventory,
@@ -35,8 +34,7 @@ type PendingRequest = {
     | "player_state_response"
     | "player_inventory_response"
     | "block_state_response"
-    | "block_batch_propose_response"
-    | "block_batch_status_response"
+    | "block_break_response"
     | "player_region_response"
     | "registry_snapshot_response"
     | "quest_snapshot_response"
@@ -56,86 +54,44 @@ export class BridgeState {
     return this.hello?.schematicsDirectory;
   }
 
-  proposeBlockBatch(
+  breakBlock(
+    playerName: string,
     dimension: string,
-    changes: BlockBatchChange[],
+    x: number,
+    y: number,
+    z: number,
+    expectedBlockId: string,
     timeoutMs = 5_000,
-  ): Promise<{
-    batchId: string;
-    dimension: string;
-    state: "awaiting_approval" | "rejected";
-    changeCount: number | null;
-    changes: BlockBatchChange[];
-    expiresAt: string | null;
-    error: string | null;
-  }> {
-    const request = blockBatchProposeRequestSchema.parse({
+  ): Promise<BlockBreakResult> {
+    const request = blockBreakRequestSchema.parse({
       protocolVersion: PROTOCOL_VERSION,
-      type: "block_batch_propose_request",
+      type: "block_break_request",
       requestId: randomUUID(),
-      batchId: randomUUID(),
+      playerName,
       dimension,
-      changes,
+      x,
+      y,
+      z,
+      expectedBlockId,
     });
     return this.request(
       request,
-      "block_batch_propose_response",
-      "block batch proposal",
+      "block_break_response",
+      "block break",
       (message) => {
-        if (message.type !== "block_batch_propose_response") {
-          throw new Error("Unexpected Minecraft block batch proposal response");
+        if (message.type !== "block_break_response") {
+          throw new Error("Unexpected Minecraft block break response");
         }
         return {
-          batchId: message.batchId,
           dimension: message.dimension,
+          x: message.x,
+          y: message.y,
+          z: message.z,
           state: message.state,
-          changeCount: message.changeCount,
-          changes: message.changes,
-          expiresAt: message.expiresAt,
+          blockIdBefore: message.blockIdBefore,
+          blockIdAfter: message.blockIdAfter,
           error: message.error,
-        };
-      },
-      timeoutMs,
-    );
-  }
-
-  requestBlockBatchStatus(
-    batchId: string,
-    timeoutMs = 5_000,
-  ): Promise<{
-    batchId: string;
-    state:
-      | "awaiting_approval"
-      | "applied"
-      | "partially_applied"
-      | "rejected"
-      | "expired"
-      | "not_found"
-      | "unavailable";
-    appliedCount: number;
-    error: string | null;
-    expiresAt: string | null;
-  }> {
-    const request = blockBatchStatusRequestSchema.parse({
-      protocolVersion: PROTOCOL_VERSION,
-      type: "block_batch_status_request",
-      requestId: randomUUID(),
-      batchId,
-    });
-    return this.request(
-      request,
-      "block_batch_status_response",
-      "block batch status",
-      (message) => {
-        if (message.type !== "block_batch_status_response") {
-          throw new Error("Unexpected Minecraft block batch status response");
-        }
-        return {
-          batchId: message.batchId,
-          state: message.state,
-          appliedCount: message.appliedCount,
-          error: message.error,
-          expiresAt: message.expiresAt,
+          observedAt: message.observedAt,
         };
       },
       timeoutMs,

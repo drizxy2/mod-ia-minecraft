@@ -46,26 +46,24 @@
   ID/quantidade e o resultado de exibição da receita; truncamentos e erros são
   explícitos. Componentes de itens, condições específicas de receitas e saídas
   calculadas dinamicamente não são representados.
-- `propose_block_batch` prepara um lote de até oito blocos em uma dimensão
-  existente e em chunks já carregados, sem os carregar nem alterar o mundo.
-  Rejeita posições duplicadas, coordenadas inválidas, blocos com entidade e
-  blocos/estados não registrados. A proposta expira em dois minutos. A escrita
-  começa desabilitada em cada sessão; um operador precisa habilitá-la e aprovar
-  explicitamente o ID exato do lote. Antes de escrever, o servidor revalida o
-  estado original de todas as posições. `get_block_batch_status` é somente
-  leitura e expõe o resultado, inclusive aplicação parcial ou falha. Isso não
-  implementa NPC, controle do jogador, aplicação de schematics ou autonomia.
-  Atualizações normais de vizinhança podem afetar blocos adjacentes; o
-  mecanismo não avalia proteções de claims de outros mods.
+- `break_block` tenta quebrar um único bloco usando o comportamento normal do
+  jogador. Antes de agir, o mod valida jogador online, dimensão, alcance,
+  coordenadas/altura, chunk já carregado e bloco ID esperado; não carrega chunks.
+  A chamada roda na thread do servidor e retorna os IDs antes/depois. A
+  confirmação exigida ocorre no chat e não pode ser verificada pelo mod.
+  Quebrar uma metade de uma cama pode remover toda a estrutura e produzir seus
+  efeitos normais. Isso não implementa NPC, controle do jogador ou aplicação
+  de schematics.
 
 ## Responsabilidade sobre o mundo
 
 O servidor lógico é autoridade sobre jogo, entidades e estado. No cliente
 integrado, há servidor lógico dentro do cliente; em multiplayer há servidor
 físico remoto. O código de rede só lê snapshots seguros e não modifica o mundo
-diretamente. O único fluxo de escrita atual é a proposta de blocos: a
-solicitação externa é enfileirada para o servidor lógico, validada novamente
-pelo mod e executada somente após habilitação e aprovação de operador.
+diretamente. O único fluxo de escrita atual é a quebra direta de um bloco:
+a solicitação externa é enfileirada para o servidor lógico, validada novamente
+pelo mod e executada via modo de jogo do jogador. O mod não autentica a
+confirmação na conversa e não permite colocar blocos ou definir estados.
 
 Para conteúdo de outros mods, a fonte de verdade é o registro e o
 `RecipeManager` do servidor ativo, consultados por ferramentas paginadas e
@@ -169,7 +167,7 @@ chunks/ticks disponíveis.
 
 1. O mod recebe `ServerStartedEvent`, captura o primeiro snapshot e inicia a
    conexão WebSocket com reconexão exponencial limitada.
-2. O backend valida o Bearer token e espera `server_hello` versão 1.
+2. O backend valida o Bearer token e espera `server_hello` versão 2.
 3. `minecraft_status` gera UUID e envia `status_request`.
 4. O mod responde com `status_response` e o snapshot observado no servidor.
 5. O backend valida schema e correlação, então retorna conteúdo estruturado MCP.

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { basename, isAbsolute, normalize } from "node:path";
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 const protocolHeader = {
   protocolVersion: z.literal(PROTOCOL_VERSION),
@@ -255,106 +255,48 @@ export const blockStateResponseSchema = z
   })
   .strict();
 
-export const blockBatchChangeSchema = z
+export const blockBreakRequestSchema = z
   .object({
+    protocolVersion: z.literal(PROTOCOL_VERSION),
+    type: z.literal("block_break_request"),
+    requestId: z.string().uuid(),
+    playerName: z.string().regex(/^[A-Za-z0-9_]{1,16}$/),
+    dimension: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/),
     x: z.number().int().safe().min(-30_000_000).max(30_000_000),
     y: z.number().int().safe().min(-30_000_000).max(30_000_000),
     z: z.number().int().safe().min(-30_000_000).max(30_000_000),
-    blockId: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/),
+    expectedBlockId: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/),
   })
   .strict();
 
-export const blockBatchProposeRequestSchema = z
+export const blockBreakResponseSchema = z
   .object({
     protocolVersion: z.literal(PROTOCOL_VERSION),
-    type: z.literal("block_batch_propose_request"),
+    type: z.literal("block_break_response"),
     requestId: z.string().uuid(),
-    batchId: z.string().uuid(),
-    dimension: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/),
-    changes: z
-      .array(blockBatchChangeSchema)
-      .min(1)
-      .max(8)
-      .superRefine((changes, context) => {
-        const positions = new Set<string>();
-        for (const [index, change] of changes.entries()) {
-          const position = `${change.x},${change.y},${change.z}`;
-          if (positions.has(position)) {
-            context.addIssue({
-              code: "custom",
-              message: "block positions in a batch must be unique",
-              path: [index],
-            });
-          }
-          positions.add(position);
-        }
-      }),
-  })
-  .strict();
-
-export const blockBatchProposeResponseSchema = z
-  .object({
-    protocolVersion: z.literal(PROTOCOL_VERSION),
-    type: z.literal("block_batch_propose_response"),
-    requestId: z.string().uuid(),
-    batchId: z.string().uuid(),
     dimension: z.string().min(1).max(255),
-    state: z.enum(["awaiting_approval", "rejected"]),
-    changeCount: z.number().int().positive().max(8).nullable(),
-    changes: z.array(blockBatchChangeSchema).max(8),
-    expiresAt: z.string().datetime({ offset: true }).nullable(),
+    x: z.number().int().safe().min(-30_000_000).max(30_000_000),
+    y: z.number().int().safe().min(-30_000_000).max(30_000_000),
+    z: z.number().int().safe().min(-30_000_000).max(30_000_000),
+    state: z.enum(["broken", "rejected"]),
+    blockIdBefore: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/).nullable(),
+    blockIdAfter: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/).nullable(),
     error: z.enum([
       "server_unavailable",
       "invalid_dimension",
       "dimension_not_found",
+      "player_not_found",
+      "player_dimension_mismatch",
       "coordinates_out_of_range",
       "out_of_build_height",
       "chunk_not_loaded",
       "invalid_block",
-      "unsafe_block",
-      "duplicate_position",
-      "too_many_pending",
-      "batch_id_in_use",
+      "state_changed",
+      "out_of_reach",
+      "break_denied",
       "no_change",
     ]).nullable(),
-  })
-  .strict();
-
-export const blockBatchStatusRequestSchema = z
-  .object({
-    protocolVersion: z.literal(PROTOCOL_VERSION),
-    type: z.literal("block_batch_status_request"),
-    requestId: z.string().uuid(),
-    batchId: z.string().uuid(),
-  })
-  .strict();
-
-export const blockBatchStatusResponseSchema = z
-  .object({
-    protocolVersion: z.literal(PROTOCOL_VERSION),
-    type: z.literal("block_batch_status_response"),
-    requestId: z.string().uuid(),
-    batchId: z.string().uuid(),
-    state: z.enum([
-      "awaiting_approval",
-      "applied",
-      "partially_applied",
-      "rejected",
-      "expired",
-      "not_found",
-      "unavailable",
-    ]),
-    appliedCount: z.number().int().nonnegative().max(8),
-    error: z.enum([
-      "writes_disabled",
-      "batch_expired",
-      "batch_not_found",
-      "state_changed",
-      "chunk_not_loaded",
-      "block_update_failed",
-      "server_unavailable",
-    ]).nullable(),
-    expiresAt: z.string().datetime({ offset: true }).nullable(),
+    observedAt: z.string().datetime({ offset: true }),
   })
   .strict();
 
@@ -575,8 +517,7 @@ export const bridgeMessageSchema = z.discriminatedUnion("type", [
   playerStateResponseSchema,
   playerInventoryResponseSchema,
   blockStateResponseSchema,
-  blockBatchProposeResponseSchema,
-  blockBatchStatusResponseSchema,
+  blockBreakResponseSchema,
   playerRegionResponseSchema,
   registrySnapshotResponseSchema,
   questSnapshotResponseSchema,
@@ -590,7 +531,8 @@ export type WorldInfo = z.infer<typeof worldInfoSchema>;
 export type PlayerState = z.infer<typeof playerStateSchema>;
 export type PlayerInventory = z.infer<typeof playerInventorySchema>;
 export type BlockState = z.infer<typeof blockStateSchema>;
-export type BlockBatchChange = z.infer<typeof blockBatchChangeSchema>;
+export type BlockBreakResponse = z.infer<typeof blockBreakResponseSchema>;
+export type BlockBreakResult = Omit<BlockBreakResponse, "protocolVersion" | "type" | "requestId">;
 export type PlayerRegion = z.infer<typeof playerRegionSchema>;
 export type RegistrySnapshot = z.infer<typeof registrySnapshotSchema>;
 export type RegistryEntry = z.infer<typeof registryEntrySchema>;

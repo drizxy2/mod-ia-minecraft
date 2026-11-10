@@ -281,7 +281,7 @@ test("exposes the schematic preview as a local MCP tool without a connected Mine
           socket.once("error", reject);
         });
         socket.send(JSON.stringify({
-          protocolVersion: 1,
+          protocolVersion: 2,
           type: "server_hello",
           modId: "minecraftaibridge",
           gameVersion: "1.21.1",

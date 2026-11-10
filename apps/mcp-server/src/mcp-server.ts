@@ -2,7 +2,6 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { BridgeState } from "./bridge/bridge-state.js";
 import {
-  blockBatchChangeSchema,
   blockPropertySchema,
   inventoryItemSchema,
   playerRegionSchema,
@@ -200,7 +199,7 @@ export function createMcpServer(
     {
       title: "Minecraft block state",
       description:
-        "Inspects one block at explicit integer coordinates in a loaded dimension. Read-only; it never loads chunks or explores the world. Before proposing a block batch, inspect every target position and use these observed states to explain the exact effect; after approval, inspect the affected positions again. Returns an explicit error if the dimension, height, or chunk is unavailable.",
+        "Inspects one block at explicit integer coordinates in a loaded dimension. Read-only; it never loads chunks or explores the world. Before using break_block, inspect the exact target and explain the expected block and effect to the user. Returns an explicit error if the dimension, height, or chunk is unavailable.",
       inputSchema: {
         dimension: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/),
         x: z.number().int().safe().min(-30_000_000).max(30_000_000),
@@ -255,106 +254,57 @@ export function createMcpServer(
   );
 
   server.registerTool(
-    "propose_block_batch",
+    "break_block",
     {
-      title: "Propose Minecraft block changes",
+      title: "Break a Minecraft block",
       description:
-        "Prepares a read-only preview of 1 to 8 block changes; group a coherent small action in one batch instead of proposing known changes one block at a time. Before proposing, inspect every target position. After the proposal returns, explain the observed-to-target changes and intended effect to the user before requesting approval of its exact batch ID. This tool never edits the world or approves a proposal. Only after presenting the exact preview may the server operator enable writes with /minecraftaibridge writes enable and explicitly approve this batch ID in Minecraft with /minecraftaibridge approve <batchId>. After explicit approval, check the batch status and reread affected blocks before reporting the result or planning another batch. This does not move the player.",
+        "Immediately attempts to break exactly one block using the named online player's normal server-side block-breaking behavior, including vanilla drops and multiblock behavior (breaking either bed half can remove the bed). Only call after the user explicitly confirmed in this chat the bounded plan containing this exact player, dimension, position, expected block, and effect. This tool does not ask for confirmation, and the server cannot verify that chat confirmation occurred. The server requires the player to be in the requested dimension, within normal block reach, the chunk already loaded, and the current block ID to match expectedBlockId. This does not move the player and cannot place or set arbitrary blocks.",
       inputSchema: {
+        playerName: z.string().regex(/^[A-Za-z0-9_]{1,16}$/),
         dimension: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/),
-        changes: z.array(blockBatchChangeSchema).min(1).max(8),
+        x: z.number().int().safe().min(-30_000_000).max(30_000_000),
+        y: z.number().int().safe().min(-30_000_000).max(30_000_000),
+        z: z.number().int().safe().min(-30_000_000).max(30_000_000),
+        expectedBlockId: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/),
       },
       outputSchema: {
-        batchId: z.string().uuid(),
         dimension: z.string().min(1).max(255),
-        state: z.enum(["awaiting_approval", "rejected"]),
-        changeCount: z.number().int().positive().max(8).nullable(),
-        changes: z.array(blockBatchChangeSchema).max(8),
-        expiresAt: z.string().datetime({ offset: true }).nullable(),
+        x: z.number().int().safe().min(-30_000_000).max(30_000_000),
+        y: z.number().int().safe().min(-30_000_000).max(30_000_000),
+        z: z.number().int().safe().min(-30_000_000).max(30_000_000),
+        state: z.enum(["broken", "rejected"]),
+        blockIdBefore: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/).nullable(),
+        blockIdAfter: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/).nullable(),
         error: z.enum([
           "server_unavailable",
           "invalid_dimension",
           "dimension_not_found",
+          "player_not_found",
+          "player_dimension_mismatch",
           "coordinates_out_of_range",
           "out_of_build_height",
           "chunk_not_loaded",
           "invalid_block",
-          "unsafe_block",
-          "duplicate_position",
-          "too_many_pending",
-          "batch_id_in_use",
+          "state_changed",
+          "out_of_reach",
+          "break_denied",
           "no_change",
         ]).nullable(),
+        observedAt: z.string().datetime({ offset: true }),
       },
     },
-    async ({ dimension, changes }) => {
+    async ({ playerName, dimension, x, y, z, expectedBlockId }) => {
       try {
-        const result = await bridgeState.proposeBlockBatch(dimension, changes);
-        const description = result.state === "awaiting_approval"
-          ? `Batch ${result.batchId} awaits operator approval in Minecraft.`
-          : `Block batch rejected: ${result.error}`;
+        const result = await bridgeState.breakBlock(playerName, dimension, x, y, z, expectedBlockId);
         return {
-          content: [{ type: "text", text: `${description}\n${JSON.stringify(result)}` }],
+          content: [{ type: "text", text: JSON.stringify(result) }],
           structuredContent: result,
           isError: result.state === "rejected",
         };
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unknown bridge error";
         return {
-          content: [{ type: "text", text: `Could not propose block batch: ${message}` }],
-          isError: true,
-        };
-      }
-    },
-  );
-
-  server.registerTool(
-    "get_block_batch_status",
-    {
-      title: "Minecraft block batch status",
-      description:
-        "Read-only status for one proposed batch. After the operator explicitly approves or rejects the exact batch in Minecraft, check this status and reread every affected block before reporting the result or proposing follow-up changes. An awaiting_approval status does not mean changes were applied; never approve on the operator's behalf.",
-      inputSchema: { batchId: z.string().uuid() },
-      outputSchema: {
-        batchId: z.string().uuid(),
-        state: z.enum([
-          "awaiting_approval",
-          "applied",
-          "partially_applied",
-          "rejected",
-          "expired",
-          "not_found",
-          "unavailable",
-        ]),
-        appliedCount: z.number().int().nonnegative().max(8),
-        error: z.enum([
-          "writes_disabled",
-          "batch_expired",
-          "batch_not_found",
-          "state_changed",
-          "chunk_not_loaded",
-          "block_update_failed",
-          "server_unavailable",
-        ]).nullable(),
-        expiresAt: z.string().datetime({ offset: true }).nullable(),
-      },
-    },
-    async ({ batchId }) => {
-      try {
-        const result = await bridgeState.requestBlockBatchStatus(batchId);
-        return {
-          content: [{ type: "text", text: JSON.stringify(result) }],
-          structuredContent: result,
-          isError:
-            result.state === "rejected" ||
-            result.state === "expired" ||
-            result.state === "not_found" ||
-            result.state === "unavailable",
-        };
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Unknown bridge error";
-        return {
-          content: [{ type: "text", text: `Block batch status unavailable: ${message}` }],
+          content: [{ type: "text", text: `Minecraft block break failed: ${message}` }],
           isError: true,
         };
       }

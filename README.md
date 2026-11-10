@@ -6,12 +6,13 @@ servidor Minecraft com o mod NeoForge. As ferramentas de consulta são
 `get_player_inventory`, `get_block_state`, `get_player_region` e
 `get_registry_snapshot`, além das consultas `get_quest_snapshot` e
 `get_recipe_snapshot`. `inspect_schematic` faz prévia local de schematics.
-`propose_block_batch` propõe até oito alterações de blocos sem executá-las;
-`get_block_batch_status` consulta o estado. A alteração só ocorre após
-prévia dos estados atuais e efeito pretendido, habilitação temporária e
-aprovação explícita de operador no Minecraft. Após aprovada, a alteração deve
-ser verificada pelo status e por novas leituras dos blocos. Isso não movimenta
-o jogador.
+`break_block` quebra um bloco por chamada usando a ação normal do jogador,
+incluindo drops e comportamento de blocos multibloco como camas. Antes da
+chamada, a IA deve apresentar alvo e efeito e aguardar confirmação explícita do
+usuário no chat; o servidor não consegue verificar essa confirmação. O servidor
+revalida jogador, dimensão, alcance, chunk carregado e bloco esperado. Isso não
+movimenta o jogador nem permite colocar ou definir blocos.
+
 Ao iniciar no cliente físico, o mod cria `<diretório da instância>/schematics`;
 no mundo integrado o MCP descobre essa pasta pela ponte local autenticada.
 `MINECRAFT_SCHEMATICS_DIR` segue disponível como override.
@@ -44,6 +45,6 @@ propõe planos; o mod consulta o estado real, valida permissões e executa apena
 operações permitidas, mantendo um diário verificável. A forma de atuação (NPC
 ou controle do jogador) é independente do nível de autonomia (Ask/Consulta ou
 Agent/Agente). NPC, controle do jogador, planejamento e persistência ainda não
-estão implementados; a única escrita disponível é o fluxo limitado e aprovado
-de blocos. Veja [documentacao.md](documentacao.md) para a divisão de
+estão implementados; a única escrita disponível é a quebra direta, limitada e
+confirmada no chat de um bloco alvo por chamada. Veja [documentacao.md](documentacao.md) para a divisão de
 responsabilidades e o fluxo conceitual.

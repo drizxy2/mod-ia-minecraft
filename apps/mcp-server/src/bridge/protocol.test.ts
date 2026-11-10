@@ -5,10 +5,8 @@ import {
   blockStateRequestSchema,
   blockStateResponseSchema,
   blockStateSchema,
-  blockBatchProposeRequestSchema,
-  blockBatchProposeResponseSchema,
-  blockBatchStatusRequestSchema,
-  blockBatchStatusResponseSchema,
+  blockBreakRequestSchema,
+  blockBreakResponseSchema,
   minecraftStatusSchema,
   playerInventoryRequestSchema,
   playerInventorySchema,
@@ -40,7 +38,7 @@ const validStatus = {
   observedAt: "2026-11-03T22:00:00.000Z",
 };
 
-test("accepts a real server status matching protocol v1", () => {
+test("accepts a real server status matching the current bridge protocol", () => {
   assert.equal(minecraftStatusSchema.safeParse(validStatus).success, true);
 });
 
@@ -55,10 +53,10 @@ test("rejects status with invalid values or additional fields", () => {
   );
 });
 
-test("requires a UUID request id and the supported protocol version", () => {
+test("requires a UUID request id and protocol version 2", () => {
   assert.equal(
     statusRequestSchema.safeParse({
-      protocolVersion: 1,
+      protocolVersion: 2,
       type: "status_request",
       requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
     }).success,
@@ -66,9 +64,9 @@ test("requires a UUID request id and the supported protocol version", () => {
   );
   assert.equal(
     statusRequestSchema.safeParse({
-      protocolVersion: 2,
+      protocolVersion: 1,
       type: "status_request",
-      requestId: "not-a-uuid",
+      requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
     }).success,
     false,
   );
@@ -76,7 +74,7 @@ test("requires a UUID request id and the supported protocol version", () => {
 
 test("accepts only absolute client schematic directory paths ending in schematics", () => {
   const hello = {
-    protocolVersion: 1,
+    protocolVersion: 2,
     type: "server_hello",
     modId: "minecraftaibridge",
     gameVersion: "1.21.1",
@@ -100,88 +98,58 @@ test("accepts only absolute client schematic directory paths ending in schematic
   );
 });
 
-test("validates bounded block batch proposals and status responses", () => {
+test("validates direct, exact-target block break requests and responses", () => {
   const request = {
-    protocolVersion: 1,
-    type: "block_batch_propose_request",
+    protocolVersion: 2,
+    type: "block_break_request",
     requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
-    batchId: "75e38469-6168-40cc-9bb4-7b04d9606168",
+    playerName: "TestPlayer",
     dimension: "minecraft:overworld",
-    changes: [{ x: 1, y: 64, z: 2, blockId: "minecraft:stone" }],
+    x: 1,
+    y: 64,
+    z: 2,
+    expectedBlockId: "minecraft:stone",
   };
-  assert.equal(blockBatchProposeRequestSchema.safeParse(request).success, true);
+  assert.equal(blockBreakRequestSchema.safeParse(request).success, true);
   assert.equal(
-    blockBatchProposeRequestSchema.safeParse({
+    blockBreakRequestSchema.safeParse({
       ...request,
-      changes: [request.changes[0], request.changes[0]],
-    }).success,
-    false,
-  );
-  assert.equal(
-    blockBatchProposeRequestSchema.safeParse({
-      ...request,
-      changes: Array.from({ length: 9 }, (_, x) => ({
-        x,
-        y: 64,
-        z: 2,
-        blockId: "minecraft:stone",
-      })),
+      expectedBlockId: "not a block id",
     }).success,
     false,
   );
 
-  const proposal = {
-    protocolVersion: 1,
-    type: "block_batch_propose_response",
+  const response = {
+    protocolVersion: 2,
+    type: "block_break_response",
     requestId: request.requestId,
-    batchId: request.batchId,
     dimension: request.dimension,
-    state: "awaiting_approval",
-    changeCount: 1,
-    changes: request.changes,
-    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    x: request.x,
+    y: request.y,
+    z: request.z,
+    state: "broken",
+    blockIdBefore: request.expectedBlockId,
+    blockIdAfter: "minecraft:air",
     error: null,
+    observedAt: new Date().toISOString(),
   };
-  assert.equal(blockBatchProposeResponseSchema.safeParse(proposal).success, true);
+  assert.equal(blockBreakResponseSchema.safeParse(response).success, true);
   assert.equal(
-    blockBatchProposeResponseSchema.safeParse({
-      ...proposal,
-      changes: undefined,
-    }).success,
-    false,
-  );
-  assert.equal(
-    blockBatchStatusRequestSchema.safeParse({
-      protocolVersion: 1,
-      type: "block_batch_status_request",
-      requestId: request.requestId,
-      batchId: request.batchId,
+    blockBreakResponseSchema.safeParse({
+      ...response,
+      state: "rejected",
+      error: "state_changed",
     }).success,
     true,
   );
   assert.equal(
-    blockBatchStatusResponseSchema.safeParse({
-      protocolVersion: 1,
-      type: "block_batch_status_response",
-      requestId: request.requestId,
-      batchId: request.batchId,
-      state: "applied",
-      appliedCount: 1,
-      error: null,
-      expiresAt: null,
-    }).success,
-    true,
-  );
-  assert.equal(
-    blockBatchStatusResponseSchema.safeParse({
-      protocolVersion: 1,
-      type: "block_batch_status_response",
-      requestId: request.requestId,
-      batchId: request.batchId,
-      state: "unavailable",
-      appliedCount: 0,
-      error: "server_unavailable",
-      expiresAt: null,
+    blockBreakResponseSchema.safeParse({
+      ...response,
+      dimension: "invalid dimension",
+      state: "rejected",
+      blockIdBefore: null,
+      blockIdAfter: null,
+      error: "invalid_dimension",
     }).success,
     true,
   );
@@ -190,7 +158,7 @@ test("validates bounded block batch proposals and status responses", () => {
 test("rejects response messages with unrecognized protocol properties", () => {
   assert.equal(
     bridgeMessageSchema.safeParse({
-      protocolVersion: 1,
+      protocolVersion: 2,
       type: "status_response",
       requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
       status: validStatus,
@@ -235,7 +203,7 @@ test("validates bounded read-only world and player requests", () => {
   );
   assert.equal(
     playerStateRequestSchema.safeParse({
-      protocolVersion: 1,
+      protocolVersion: 2,
       type: "player_state_request",
       requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
       playerName: "Steve_1",
@@ -244,7 +212,7 @@ test("validates bounded read-only world and player requests", () => {
   );
   assert.equal(
     playerStateRequestSchema.safeParse({
-      protocolVersion: 1,
+      protocolVersion: 2,
       type: "player_state_request",
       requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
       playerName: "player-name-is-too-long",
@@ -287,7 +255,7 @@ test("validates bounded player inventory snapshots without item metadata", () =>
   );
   assert.equal(
     playerInventoryRequestSchema.safeParse({
-      protocolVersion: 1,
+      protocolVersion: 2,
       type: "player_inventory_request",
       requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
       playerName: "Steve",
@@ -327,7 +295,7 @@ test("validates one-block queries and bounded block-state snapshots", () => {
   );
 
   const validRequest = {
-    protocolVersion: 1,
+    protocolVersion: 2,
     type: "block_state_request",
     requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
     dimension: "minecraft:overworld",
@@ -350,7 +318,7 @@ test("validates one-block queries and bounded block-state snapshots", () => {
   );
   assert.equal(
     blockStateResponseSchema.safeParse({
-      protocolVersion: 1,
+      protocolVersion: 2,
       type: "block_state_response",
       requestId: validRequest.requestId,
       block: null,
@@ -363,7 +331,7 @@ test("validates one-block queries and bounded block-state snapshots", () => {
 
 test("validates bounded player-region requests and partial block snapshots", () => {
   const request = {
-    protocolVersion: 1,
+    protocolVersion: 2,
     type: "player_region_request",
     requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
     playerName: "Steve",
@@ -415,7 +383,7 @@ test("validates bounded player-region requests and partial block snapshots", () 
   );
   assert.equal(
     playerRegionResponseSchema.safeParse({
-      protocolVersion: 1,
+      protocolVersion: 2,
       type: "player_region_response",
       requestId: request.requestId,
       region,
@@ -426,7 +394,7 @@ test("validates bounded player-region requests and partial block snapshots", () 
   );
   assert.equal(
     playerRegionResponseSchema.safeParse({
-      protocolVersion: 1,
+      protocolVersion: 2,
       type: "player_region_response",
       requestId: request.requestId,
       region: null,
@@ -439,7 +407,7 @@ test("validates bounded player-region requests and partial block snapshots", () 
 
 test("validates bounded registry snapshots and paginated discovery", () => {
   const request = {
-    protocolVersion: 1,
+    protocolVersion: 2,
     type: "registry_snapshot_request",
     requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
     kind: "tags",
@@ -469,7 +437,7 @@ test("validates bounded registry snapshots and paginated discovery", () => {
     observedAt: new Date().toISOString(),
   };
   assert.equal(registrySnapshotResponseSchema.safeParse({
-    protocolVersion: 1,
+    protocolVersion: 2,
     type: "registry_snapshot_response",
     requestId: request.requestId,
     snapshot,
@@ -478,7 +446,7 @@ test("validates bounded registry snapshots and paginated discovery", () => {
   }).success, true);
   assert.equal(
     registrySnapshotResponseSchema.safeParse({
-      protocolVersion: 1,
+      protocolVersion: 2,
       type: "registry_snapshot_response",
       requestId: request.requestId,
       snapshot: { ...snapshot, kind: "tags" },
@@ -491,7 +459,7 @@ test("validates bounded registry snapshots and paginated discovery", () => {
 
 test("validates read-only paginated FTB Quests progress snapshots", () => {
   const request = {
-    protocolVersion: 1,
+    protocolVersion: 2,
     type: "quest_snapshot_request",
     requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
     playerName: "Steve_1",
@@ -510,7 +478,7 @@ test("validates read-only paginated FTB Quests progress snapshots", () => {
 
   const observedAt = new Date().toISOString();
   const response = {
-    protocolVersion: 1,
+    protocolVersion: 2,
     type: "quest_snapshot_response",
     requestId: request.requestId,
     snapshot: {
@@ -551,7 +519,7 @@ test("validates read-only paginated FTB Quests progress snapshots", () => {
 
 test("validates bounded active recipe snapshots and display previews", () => {
   const request = {
-    protocolVersion: 1,
+    protocolVersion: 2,
     type: "recipe_snapshot_request",
     requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
     page: 0,
@@ -569,7 +537,7 @@ test("validates bounded active recipe snapshots and display previews", () => {
 
   const observedAt = new Date().toISOString();
   const response = {
-    protocolVersion: 1,
+    protocolVersion: 2,
     type: "recipe_snapshot_response",
     requestId: request.requestId,
     snapshot: {

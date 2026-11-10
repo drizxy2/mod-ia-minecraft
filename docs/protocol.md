@@ -1,9 +1,10 @@
-# Protocolo da ponte — versão 1
+# Protocolo da ponte — versão 2
 
-Schema JSON Schema: `packages/protocol/protocol-v1.schema.json`. Implementação
+Schema JSON Schema: `packages/protocol/protocol-v2.schema.json`. O schema v1
+é mantido como histórico. Implementação
 de validação do backend: `apps/mcp-server/src/bridge/protocol.ts`.
 
-Todos os objetos rejeitam propriedades extras. `protocolVersion` precisa ser `1`.
+Todos os objetos rejeitam propriedades extras. `protocolVersion` precisa ser `2`.
 O backend fecha a conexão para mensagens inválidas; mensagens binárias e
 payloads acima de 8 KiB também são rejeitados.
 
@@ -14,7 +15,7 @@ O mod abre WebSocket para `ws://127.0.0.1:8765` por padrão e envia
 
 ```json
 {
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "type": "server_hello",
   "modId": "minecraftaibridge",
   "gameVersion": "1.21.1",
@@ -37,7 +38,7 @@ Backend para mod:
 
 ```json
 {
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "type": "status_request",
   "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69"
 }
@@ -55,7 +56,7 @@ Backend para mod:
 
 ```json
 {
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "type": "world_info_request",
   "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69"
 }
@@ -65,7 +66,7 @@ Mod para backend:
 
 ```json
 {
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "type": "world_info_response",
   "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
   "worldInfo": {
@@ -95,7 +96,7 @@ O nome é opcional somente quando há exatamente um jogador online:
 
 ```json
 {
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "type": "player_state_request",
   "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
   "playerName": "Steve"
@@ -111,7 +112,7 @@ inventário nem dados de componentes:
 
 ```json
 {
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "type": "player_state_response",
   "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
   "player": {
@@ -157,7 +158,7 @@ Exemplo de resposta:
 
 ```json
 {
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "type": "player_inventory_response",
   "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
   "player": {
@@ -185,7 +186,7 @@ explícita:
 
 ```json
 {
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "type": "block_state_request",
   "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
   "dimension": "minecraft:overworld",
@@ -206,7 +207,7 @@ Nenhum bloco, entidade ou chunk é alterado/carregado por esta consulta.
 
 ```json
 {
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "type": "block_state_response",
   "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
   "block": {
@@ -252,7 +253,7 @@ Exemplo de resposta:
 
 ```json
 {
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "type": "player_region_response",
   "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
   "region": {
@@ -287,7 +288,7 @@ Exemplo de requisição:
 
 ```json
 {
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "type": "registry_snapshot_request",
   "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
   "kind": "items",
@@ -320,7 +321,7 @@ Exemplo de requisição:
 
 ```json
 {
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "type": "quest_snapshot_request",
   "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
   "playerName": "Steve",
@@ -365,76 +366,64 @@ KubeJS/CraftTweaker e não infere a origem de nenhuma alteração.
 `too_many_recipes`, `response_too_large` ou `recipe_data_unavailable`. Uma lista
 vazia é uma resposta válida quando não há receitas ativas.
 
-## Proposta limitada de alterações de blocos
+## Quebra direta de bloco
 
-`propose_block_batch` envia uma proposta de 1 a 8 blocos. Ela não altera o
-mundo. O servidor valida dimensão, coordenadas, altura, registro dos blocos,
-posições duplicadas, existência de chunk carregado e blocos com entidade. Não
-solicita carregamento de chunks. O ID do lote é gerado pelo MCP; propostas
-pendentes expiram após dois minutos e a resposta contém uma prévia do destino:
+`break_block` tenta quebrar imediatamente um bloco alvo por chamada. A
+requisição inclui jogador, dimensão, coordenada e `expectedBlockId`; o servidor
+rejeita se o estado observado já não corresponder ao ID esperado. A chamada usa
+o comportamento normal do jogador via `ServerPlayerGameMode.destroyBlock`,
+incluindo drops e regras de blocos multibloco: quebrar uma metade da cama pode
+remover a cama inteira. Isso não coloca blocos nem define estados arbitrários.
+
+Exemplo de requisição:
 
 ```json
 {
-  "protocolVersion": 1,
-  "type": "block_batch_propose_request",
+  "protocolVersion": 2,
+  "type": "block_break_request",
   "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
-  "batchId": "75e38469-6168-40cc-9bb4-7b04d9606168",
+  "playerName": "TestPlayer",
   "dimension": "minecraft:overworld",
-  "changes": [
-    { "x": 1, "y": 64, "z": 2, "blockId": "minecraft:stone" }
-  ]
+  "x": 1,
+  "y": 64,
+  "z": 2,
+  "expectedBlockId": "minecraft:stone"
 }
 ```
 
-Uma resposta bem-sucedida informa `state: "awaiting_approval"`, a lista de
-alterações e `expiresAt`; rejeições usam `state: "rejected"`, lista vazia e um
-erro explícito. Erros incluem dimensão inexistente, altura/coordenadas
-inválidas, chunk não carregado, bloco inválido/inseguro, posição duplicada e
-limite de propostas pendentes. Uma alteração que já corresponde ao estado
-atual retorna `no_change`.
+Uma resposta bem-sucedida ou rejeitada contém:
 
-As escritas ficam desabilitadas por padrão em cada sessão do servidor. Um
-operador precisa executar `/minecraftaibridge writes enable` e, após revisar
-a proposta exibida pelo MCP, aprovar exatamente seu ID com
-`/minecraftaibridge approve <batchId>`. Ambos os comandos exigem permissão de
-operador. `writes disable` desabilita novas aprovações e rejeita lotes ainda
-pendentes. Antes de aplicar o
-lote, o mod confirma que todos os chunks seguem carregados e que todos os
-blocos de origem continuam iguais aos observados na proposta; qualquer
-divergência rejeita o lote inteiro antes da primeira escrita. A aplicação é
-verificada e seu resultado pode ser `applied`, `partially_applied`,
-`rejected` ou `expired`.
+```json
+{
+  "protocolVersion": 2,
+  "type": "block_break_response",
+  "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
+  "dimension": "minecraft:overworld",
+  "x": 1,
+  "y": 64,
+  "z": 2,
+  "state": "broken",
+  "blockIdBefore": "minecraft:stone",
+  "blockIdAfter": "minecraft:air",
+  "error": null,
+  "observedAt": "2026-11-03T22:00:00.000Z"
+}
+```
 
-`get_block_batch_status` é somente leitura. Erros de status incluem
-`writes_disabled`, `batch_expired`, `state_changed`, `chunk_not_loaded` e
-`block_update_failed`; indisponibilidade de status usa `state: "unavailable"`.
-Propostas e estado ficam apenas em memória e não sobrevivem a reinício do
-servidor. A aprovação é por lote, não uma autorização geral para o agente.
-Alterações podem disparar atualizações normais de vizinhança, e o mod não
-integra nem verifica proteções de claims de outros mods; use apenas em ambiente
-confiável após revisar a prévia. Não há execução de comandos, scripts,
-schematics, NPC ou controle do jogador.
+Antes da chamada, o agente deve consultar o alvo e o jogador, explicar no chat
+o alvo e o efeito esperado e aguardar confirmação explícita do usuário para
+esse plano delimitado. O servidor MCP não consegue verificar que essa
+confirmação ocorreu. A confirmação não vale para tarefas ou alvos futuros.
 
-### Fluxo recomendado para uma ação em lote
-
-Antes de propor uma ação pequena, consulte o estado atual de cada posição-alvo
-com `get_block_state`. Se uma posição estiver indisponível ou seu estado não
-for conhecido, não presuma o que existe ali. Agrupe em um único lote coeso as
-mudanças necessárias que caibam no limite de oito; por exemplo, para abrir uma
-passagem, liste todas as posições que seriam substituídas por ar. A resposta da
-proposta mostra os destinos, mas não inclui os estados de origem: explique ao
-usuário cada mudança observada (bloco atual → bloco de destino), a dimensão e
-coordenadas, e o efeito pretendido antes de pedir a um operador que aprove o ID
-exato no Minecraft. A chamada de proposta não é aprovação e não altera o mundo.
-
-Se a ação precisar de mais de oito mudanças, divida-a em lotes menores, cada
-qual com aprovação explícita independente. Releia o mundo antes de planejar
-cada etapa seguinte; não suponha que uma proposta ou etapa posterior ainda é
-segura após alterações intermediárias. Depois da aprovação explícita, consulte
-`get_block_batch_status` e releia as posições afetadas com `get_block_state`.
-Só reporte o resultado observado: `awaiting_approval` não significa aplicado,
-e falha ou aplicação parcial exige interromper e reavaliar antes de outra
-proposta. O agente não executa a aprovação nem movimenta o jogador.
+O mod executa a solicitação na thread do servidor e valida jogador online,
+dimensão correspondente, coordenadas/altura, chunk já carregado, alcance
+normal do jogador e correspondência do ID do bloco. Não carrega chunks. A
+resposta inclui o estado `broken` ou `rejected`, IDs de bloco antes/depois,
+erro explícito quando rejeitada e horário da observação. O agente deve reler o
+bloco após a chamada antes de relatar o resultado. Erros incluem
+`player_not_found`, `player_dimension_mismatch`, `chunk_not_loaded`,
+`state_changed`, `out_of_reach` e `break_denied`. Proteções de claims de outros
+mods não são verificadas.
 
 ## Resposta
 
@@ -442,7 +431,7 @@ Mod para backend:
 
 ```json
 {
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "type": "status_response",
   "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
   "status": {

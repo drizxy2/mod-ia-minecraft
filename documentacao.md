@@ -17,12 +17,12 @@ consultas `get_quest_snapshot` (FTB Quests opcional) e `get_recipe_snapshot`
 uma prévia limitada sem acessar ou alterar o mundo. Não há integração direta
 com modelo/provedor; MCP é a interface dos clientes.
 
-`propose_block_batch` prepara uma proposta de até oito alterações de blocos;
-`get_block_batch_status` consulta seu estado. A proposta não modifica o mundo:
-escritas começam desabilitadas em cada sessão e exigem habilitação temporária
-por operador, aprovação explícita do lote exato no Minecraft, chunks já
-carregados e revalidação das posições antes da aplicação. Propostas expiram
-após dois minutos. Essa capacidade restrita não é autonomia geral.
+`break_block` tenta quebrar diretamente um bloco por chamada usando o
+comportamento normal do jogador, incluindo drops e regras de blocos multibloco.
+A IA deve mostrar o alvo e o efeito esperado e aguardar confirmação explícita
+do usuário no chat. O servidor não verifica essa confirmação; ele revalida o
+jogador, dimensão, alcance, chunk já carregado e bloco esperado antes de agir.
+Não há ferramenta para colocar blocos ou definir estados arbitrários.
 
 A implementação atual já valida status do servidor, visão do mundo, estado do
 jogador, inventário, consulta pontual de bloco, inspeção local da região do
@@ -40,8 +40,8 @@ entender dependências e escolhas, enquanto o mod fornece contexto verificável
 do mundo e executa apenas ações permitidas e confirmadas.
 
 **Ainda não implementado:** entidade ou controle de NPC, inventário de
-containers/redes, inspeção abrangente de blocos/regiões, outras ações além da
-proposta/aprovação limitada de blocos,
+containers/redes, inspeção abrangente de blocos/regiões, outras ações além de
+quebrar um bloco por chamada,
 coleta, crafting, farms, construções, descoberta de conteúdo de outros mods para contexto da IA,
 integração com KubeJS/CraftTweaker, integração com AE2/Refined Storage,
 planejamento de progressão, contexto persistente do agente, modos consulta/
@@ -136,12 +136,13 @@ código ou scripts fornecidos pelo modelo.
 **Exemplo: pedido de farm de blaze.** A IA esclarece o objetivo e preferências,
 solicita ao mod uma leitura autorizada da área, inventários/redes AE2 ou
 Refined Storage, receitas e máquinas disponíveis e, com esses dados, monta
-uma proposta. O mod não inventa nem escolhe o plano: devolve observações e
+um plano. O mod não inventa nem escolhe o plano: devolve observações e
 limitações verificáveis. A IA lista materiais e infraestrutura existentes ou
 faltantes e pergunta sobre escolhas como upgrades do Mob Crusher/Mob Slaughter,
 energia e roteamento/entrega dos drops. Após revisão e autorização, a IA
-solicita operações tipadas ao mod; o mod revalida permissões e pré-condições,
-executa no servidor e retorna resultados. Se uma etapa falhar, o mod registra
+solicita operações tipadas ao mod; antes de cada quebra, apresenta o alvo e
+efeito e aguarda confirmação no chat. O mod revalida pré-condições, executa no
+servidor e retorna resultados. Se uma etapa falhar, o mod registra
 o que de fato ocorreu e a IA explica o bloqueio e aguarda orientação ou
 replaneja. Nenhuma dessas integrações ou ações está implementada atualmente.
 
@@ -436,21 +437,26 @@ retornam erro, nunca valores simulados.
 
 ## Validação executada
 
-- Orientação segura de lotes: `npm test` passou com 22 testes, incluindo
-  verificações das descrições MCP para pré-leitura dos alvos, agrupamento,
-  aprovação explícita e reconsulta; `npm run build`, `npm run smoke:mcp` e
-  `.\gradlew.bat build --no-daemon` passaram. O smoke MCP confirmou a resposta
-  desconectada esperada, sem dados fictícios. A consulta ao MCP integrado do
-  servidor limpo não inicializou por `EADDRINUSE` na porta 8765; não foi
-  iniciada outra instância, nem criada/aprovada/aplicada uma proposta. A
-  validação in-game permanece pendente; ATM10 e scripts KubeJS/CraftTweaker
-  não foram iniciados.
+- Protocolo v2 e `break_block`: `npm test` passou com 22 testes, incluindo
+  schemas v2, confirmação descrita pela ferramenta e roundtrip MCP/WebSocket;
+  `npm run build`, `npm run smoke:mcp` e `.\gradlew.bat build --no-daemon`
+  passaram. O smoke lista onze ferramentas e confirma indisponibilidade sem
+  dados fictícios. Não foi chamada a ferramenta em um mundo real: ainda não há
+  alvo/efeito de teste confirmado para uma quebra em runtime. ATM10 e scripts
+  KubeJS/CraftTweaker não foram iniciados.
+- Validação histórica do fluxo de propostas, removido no protocolo v2:
+  `npm test`, `npm run build`, `npm run smoke:mcp` e
+  `.\gradlew.bat build --no-daemon` passaram naquele estado do código. A
+  tentativa de conectar o servidor limpo encontrou `EADDRINUSE`; nenhuma
+  proposta foi criada/aprovada/aplicada nessa tentativa. Esses resultados não
+  validam a nova quebra direta; ATM10 e scripts KubeJS/CraftTweaker não foram
+  iniciados.
 - `npm test`: testes MCP aprovados, cobrindo schemas, token incorreto (401),
   roundtrips de status e ferramentas de leitura MCP/WebSocket, erro sem mod e
   correlação de consultas concorrentes com respostas fora de ordem.
 - `npm run build`: TypeScript compilado em modo estrito.
 - `npm run smoke:mcp`: cliente MCP real via stdio lista `minecraft_status` e
-  as dez ferramentas, e recebe indisponibilidade sem dados fictícios quando o
+  as onze ferramentas, e recebe indisponibilidade sem dados fictícios quando o
   mod não está conectado.
 - `inspect_schematic`: prévia offline aprovada para as três amostras locais
   (`.litematic`, `.schem`, `.nbt`), todas com dimensões 80×60×38, 10.936 blocos
@@ -458,12 +464,9 @@ retornam erro, nunca valores simulados.
   Nenhum servidor Minecraft foi iniciado para esta validação.
 - `.\gradlew.bat build --no-daemon`: compilação NeoForge passou; JAR verificado
   contém classes do mod e `META-INF/neoforge.mods.toml`.
-- Fluxo de proposta/aprovação de blocos: `npm test` passou com 22 testes,
-  incluindo schemas e roundtrip MCP/WebSocket de proposta e status; `npm run
-  build`, `npm run smoke:mcp` e `.\gradlew.bat build` passaram. Nenhum servidor
-  Minecraft foi iniciado e nenhuma alteração foi aplicada em runtime. A
-  validação in-game continua pendente; o ATM10 e seus scripts KubeJS não foram
-  iniciados nem alterados.
+- Fluxo anterior de proposta/aprovação: validação MCP e build passaram antes
+  da substituição pelo protocolo v2. Nenhum desses resultados deve ser usado
+  como evidência para a ferramenta atual `break_block`.
 - A criação client-side e o anúncio autenticado do diretório de schematics no
   mundo integrado foram compilados; a descoberta automática foi testada via
   MCP com fixture temporária. A inicialização no cliente Minecraft ainda não
@@ -612,25 +615,27 @@ retornam erro, nunca valores simulados.
 - Não registrar tokens, payloads brutos ou nomes de jogadores.
 - Não executar código Java, comandos do SO ou comandos de Minecraft recebidos
   da IA.
-- Ferramentas de escrita só após política de autorização no servidor,
-  confirmação, limites por operação/região e testes de idempotência/restauração.
-  O fluxo inicial de proposta de blocos já implementado é uma exceção limitada
-  com aprovação explícita por operador; não amplia autorização às futuras ações.
+- Ferramentas de escrita exigem confirmação explícita no chat para o alvo e
+  efeito atuais antes da chamada. Essa confirmação é uma regra do agente, não
+  uma autorização que o servidor MCP consiga verificar. O servidor continua
+  validando jogador, alcance, chunk e estado esperado; essa confirmação não
+  autoriza tarefas futuras.
 - Modo agente cliente não pode contornar permissões/anti-cheat. Modo NPC exige
   mod no servidor. Nenhum desses modos está implementado ainda.
 
-### Uso seguro de propostas de blocos
+### Uso seguro de quebra direta de blocos
 
-Antes de propor uma ação pequena, consultar cada posição-alvo e explicar os
-blocos observados, destinos e efeito pretendido. Agrupar mudanças coerentes em
-um lote de até oito blocos, em vez de propor alterações unitárias quando o
-conjunto necessário já é conhecido. A prévia da ferramenta informa destinos;
-os estados de origem precisam vir das consultas de leitura. Só depois de
-apresentar a prévia deve-se solicitar que um operador aprove o ID exato dentro
-do Minecraft. Cada lote exige aprovação explícita; o agente não aprova nem
-movimenta o jogador. Após a aprovação, consultar status e reler as posições
-afetadas. Se o estado não puder ser consultado, houver divergência, falha ou
-aplicação parcial, interromper e reavaliar antes de propor mais mudanças.
+Antes de quebrar, confirme o estado atual do mundo e do jogador. Apresente no
+chat o jogador, dimensão, coordenada, bloco esperado e efeito da ação; para
+blocos multibloco como camas, explique que a quebra de uma metade pode remover
+a estrutura inteira. Aguarde confirmação explícita para esse plano delimitado.
+Depois, chame `break_block` para um único alvo exato. O servidor verifica que o
+jogador está online, na dimensão pedida e ao alcance, que o chunk já está
+carregado e que o bloco ainda corresponde ao esperado; não carrega chunks nem
+verifica a confirmação no chat. Após a chamada, consulte novamente o bloco e
+relate o resultado observado. Se houver divergência ou falha, pare e reavalie;
+não tente novamente automaticamente nem quebre outros blocos sem confirmação
+que cubra exatamente esses alvos e efeitos.
 
 ## Etapas e estado atual
 
@@ -647,8 +652,8 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 5 | Inspeção de regiões pequenas com limites rígidos | **Concluída; caixa 5×3×5 e até 75 posições validadas no servidor limpo** |
 | 6 | Descoberta paginada do conteúdo registrado: mods, itens, blocos, tags e receitas | **Concluída; `get_registry_snapshot` validada via MCP no servidor limpo após instalar o JAR atualizado** |
 | 7 | Prévia local de schematics como dados não confiáveis, com limites rígidos | Prévia read-only validada offline; criação da pasta pelo mod no cliente implementada e compilada, runtime client pendente; sem download ou aplicação no mundo |
-| 8 | Definir autorização, confirmação, limites e recuperação antes de qualquer escrita | Fluxo inicial definido para propostas limitadas de blocos; controles adicionais pendentes |
-| 9 | Ações restritas, tipadas, verificadas e executadas no servidor | Proposta/aprovação de até oito blocos implementada; fluxo documentado para prévia coesa, aprovação explícita e reconsulta; validação in-game isolada pendente |
+| 8 | Definir autorização, confirmação, limites e recuperação antes de qualquer escrita | Confirmação explícita no chat para plano delimitado; servidor não consegue comprová-la |
+| 9 | Ações restritas, tipadas, verificadas e executadas no servidor | `break_block` direto de um bloco por chamada; validação no servidor limpo pendente |
 | 10 | Planejar separadamente agente cliente e NPC, inclusive requisitos de servidor | Planejada |
 | 11 | Validar coexistência com ATM10 e outros conjuntos representativos | Fase final; pendente |
 | 12 | Implementar UI quando disponivel em onde ela esta sendo executada, por exemplo, pelo VS code usando a janela agents, a consulta retorna um menu interativo com opções de ações e informações do mundo, se usado o claude, verificar a disponibilidade de uma UI interativa dentro do claude, se não houver, retornar uma resposta textual com as opções de ações e informações do mundo se nao houver, retornar uma pergunta de esclarecimento se prefere que abra uma janela no navegador 

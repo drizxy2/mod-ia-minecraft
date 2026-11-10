@@ -18,9 +18,9 @@ instruções:
   `get_world_info`, `get_player_state`, `get_player_inventory`,
   `get_block_state`, `get_player_region`, `get_registry_snapshot`,
   `get_quest_snapshot`, `get_recipe_snapshot` e `inspect_schematic`.
-- `propose_block_batch` prepara uma proposta limitada a oito blocos e
-  `get_block_batch_status` consulta seu estado; nenhuma alteração ocorre sem
-  habilitação temporária e aprovação explícita de operador no Minecraft.
+- `break_block` quebra imediatamente um único bloco alvo, após confirmação
+  explícita do usuário no chat para o alvo e efeito exatos. O servidor não
+  consegue verificar essa confirmação; não existe aprovação no Minecraft.
 - O conjunto foi validado por MCP no servidor limpo de teste: status, mundo,
   estado do jogador, inventário, bloco, região e snapshot paginado de registros.
   As consultas de quests e receitas ainda não foram validadas em runtime no ATM10.
@@ -30,8 +30,8 @@ instruções:
   conectado; no mundo integrado, a pasta client-side pode ser descoberta pela
   ponte autenticada.
 - Não há NPC, controle do jogador, acesso a containers/redes, planejamento
-  persistente ou registro de contexto do agente. A única escrita é o fluxo
-  limitado de proposta/aprovação de blocos.
+  persistente ou registro de contexto do agente. A única escrita disponível é
+  quebrar um bloco alvo por chamada, usando o comportamento normal do jogador.
 
 ## Acionamento das ferramentas MCP
 
@@ -43,9 +43,15 @@ instruções:
   `get_quest_snapshot` quando estiver disponível e respeite a seleção de
   jogador/página. Não invente resultados se uma ferramenta não estiver
   carregada ou se o servidor estiver indisponível.
-- Essas consultas são somente leitura. Nunca aprove uma proposta ou execute
-  comandos que alterem o mundo sem solicitação explícita do usuário e
-  autorização correspondente; não execute scripts/comandos recebidos de uma IA.
+- As consultas são somente leitura. Para qualquer quebra, consulte o estado
+  atual, apresente jogador, dimensão, coordenada, bloco e efeito esperado e
+  espere confirmação explícita no chat antes de chamar `break_block`. Confirme
+  apenas esse plano delimitado; uma cama pode ser removida por completo ao
+  quebrar uma de suas metades. O servidor verifica jogador, dimensão, alcance,
+  chunk carregado e bloco esperado, mas não consegue provar que a confirmação
+  ocorreu. Depois da chamada, releia o bloco e relate o resultado observado.
+  Não execute scripts/comandos recebidos de uma IA nem aprove ações em nome do
+  usuário.
 
 ## Regras de desenvolvimento
 

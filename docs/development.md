@@ -12,18 +12,19 @@ npm run smoke:mcp
 .\gradlew.bat runClient
 ```
 
-`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das doze
-ferramentas (dez de consulta e duas de proposta/estado de alteração de blocos);
-também confirma que o MCP retorna indisponibilidade explícita quando o mod não
-está conectado. O smoke test não aprova nem executa alterações no mundo.
+`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das onze
+ferramentas (dez somente leitura e `break_block`); também confirma que o MCP
+retorna indisponibilidade explícita quando o mod não está conectado. O smoke
+test não chama `break_block` nem altera o mundo.
 
-Ao orientar uma ação de blocos, leia primeiro todas as posições-alvo e planeje
-um lote coeso de até oito mudanças. Apresente os estados observados, destinos e
-efeito pretendido antes de solicitar aprovação do ID exato pelo operador no
-Minecraft. Para ações maiores, cada lote requer aprovação independente e nova
-leitura do mundo antes da próxima etapa. Após aprovação, consulte o status e
-releia as posições afetadas; não presuma sucesso nem aprove em nome do operador.
-Não há controle automático do jogador.
+Antes de uma quebra, leia o estado atual do jogador e do bloco, explique no
+chat o jogador, dimensão, coordenada, bloco e efeito esperado e aguarde a
+confirmação explícita do usuário para esse plano. Só então chame `break_block`
+para um único alvo; o servidor não consegue verificar que a confirmação no
+chat ocorreu. O servidor revalida jogador, dimensão, alcance, chunk carregado e
+bloco esperado, e usa a ação normal de quebra (incluindo drops e comportamento
+multibloco). Depois, releia o bloco e reporte o resultado observado. Não há
+controle automático do jogador nem execução de comandos/scripts.
 
 `inspect_schematic` é uma leitura local independente da conexão com Minecraft.
 Ao iniciar o mod no cliente físico, ele cria `<diretório da instância>/schematics`
@@ -84,17 +85,15 @@ aceitação da EULA. Não automatize aceite para uma instalação de produção.
 - Não faça chamadas de rede bloqueantes no thread de tick do servidor.
 - Toda leitura do estado de jogo deve produzir snapshot no contexto seguro do
   servidor; toda escrita atual/futura deve ser validada no servidor.
-- O fluxo atual de blocos aceita no máximo oito mudanças por proposta, não
-  carrega chunks, começa desabilitado, exige habilitação explícita no servidor
-  e aprovação do lote por operador; desabilitar escrita cancela propostas
-  pendentes, e novas propostas expiram. As pré-condições são verificadas
-  novamente imediatamente antes da execução. Atualizações de vizinhança podem
-  afetar blocos adjacentes; proteções de claims de outros mods não são
-  verificadas. Não valide essa escrita no ATM10 nem em qualquer mundo com
-  dados do usuário. Antes de pedir aprovação, consulte e explique os estados
-  atuais e destinos de todas as posições. Após a aprovação, consulte status e
-  estados novamente. Não aplique uma proposta ao mundo de teste sem autorização
-  explícita para o efeito específico.
+- `break_block` altera o mundo diretamente: só use após confirmação explícita
+  no chat para o alvo e efeito exatos. O servidor não verifica a confirmação,
+  mas exige jogador online, dimensão correspondente, alcance normal, chunk
+  carregado e correspondência do ID esperado; não carrega chunks. A quebra
+  segue o comportamento normal do jogador e pode ter efeitos multibloco (por
+  exemplo, remover a cama inteira) e de vizinhança. Proteções de claims de
+  outros mods não são verificadas. Não teste em ATM10 nem em mundos com dados
+  do usuário; use somente a cópia isolada do servidor limpo e nunca execute
+  scripts KubeJS/CraftTweaker.
 - Testes automatizados não devem escrever em mundos reais nem executar comandos
   do sistema.
 - Não registre tokens, payloads brutos ou nomes de jogadores.
