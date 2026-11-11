@@ -219,7 +219,7 @@ public final class SchematicCommands {
                 return;
             }
             source.sendFailure(Component.literal(
-                    "Materials refused: server registry is missing " + unknown.size()
+                    "Needs attention: materials refused because the server registry is missing " + unknown.size()
                             + " block type(s). No materials were calculated. Unknown block page "
                             + (page + 1) + " of " + pageCount + ":"
             ));
@@ -227,7 +227,9 @@ public final class SchematicCommands {
             int end = Math.min(start + MAX_DIAGNOSTIC_ENTRIES, unknown.size());
             for (int i = start; i < end; i++) {
                 Map.Entry<String, Integer> entry = unknown.get(i);
-                source.sendFailure(Component.literal("Unknown block: " + entry.getKey() + " x" + entry.getValue()));
+                source.sendFailure(Component.literal(
+                        "Needs attention: unknown block " + entry.getKey() + " x" + entry.getValue() + "."
+                ));
             }
             if (end < unknown.size()) {
                 source.sendFailure(Component.literal("Next page: /" + MinecraftAIBridge.MOD_ID
