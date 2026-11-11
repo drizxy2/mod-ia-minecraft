@@ -54,6 +54,7 @@ public final class SchematicDocument {
     private final String metadataName;
     private final String metadataAuthor;
     private final Map<String, Integer> blockCounts;
+    private final String contentSha256;
 
     SchematicDocument(
             String fileName,
@@ -70,7 +71,8 @@ public final class SchematicDocument {
             int nonAirBlockCount,
             String metadataName,
             String metadataAuthor,
-            Map<String, Integer> blockCounts
+            Map<String, Integer> blockCounts,
+            String contentSha256
     ) {
         this.fileName = fileName;
         this.formatVersion = formatVersion;
@@ -87,6 +89,7 @@ public final class SchematicDocument {
         this.metadataName = metadataName;
         this.metadataAuthor = metadataAuthor;
         this.blockCounts = Collections.unmodifiableMap(new TreeMap<>(blockCounts));
+        this.contentSha256 = contentSha256;
     }
 
     public String fileName() {
@@ -155,6 +158,10 @@ public final class SchematicDocument {
 
     public Map<String, Integer> blockCounts() {
         return blockCounts;
+    }
+
+    public String contentSha256() {
+        return contentSha256;
     }
 
     public static int linearIndex(int x, int y, int z, Dimensions dimensions) {

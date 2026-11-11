@@ -1,22 +1,24 @@
-# Milestone 1: projeto da construção por schematic
+# Milestone 1: construção por schematic
 
-Este documento descreve uma futura operação de construção, cuja autoridade é o
-servidor. É somente um projeto: este milestone não implementa operação de
-construção, HUD, chamada a `setBlock` ou escrita no mundo. O formato inicial
-continua sendo Sponge `.schem` v2/v3.
+Este documento acompanha a construção por schematic, cuja autoridade é o
+servidor. A Fase A validou o catálogo e as transformações; a Fase B adiciona
+somente prévia, sem escrita. Execução server-side, HUD e ferramentas MCP
+continuam condicionadas aos gates das fases seguintes. O formato inicial é
+Sponge `.schem` v2/v3.
 
-## Inventário da Etapa 1 em `main`
+## Base existente do catálogo
 
-O baseline revisado é o merge `206d05d`; a implementação do catálogo somente
-leitura está no commit `ceef7df`.
+O catálogo Java e os testes de transformação são a base para este milestone.
+As evidências atuais de runtime estão em `docs/clean-server-test.md`.
 
-| Entregável | Existe em `main` | Validação em runtime | O que falta |
+| Entregável | Implementação | Validação em runtime | O que falta |
 |---|---|---|---|
-| Catálogo e parser Sponge | `src/main/java/com/minecraftaibridge/schematics/SchematicCatalog.java`, `src/main/java/com/minecraftaibridge/schematics/SchematicParser.java`, `src/main/java/com/minecraftaibridge/schematics/SchematicDocument.java`, `src/main/java/com/minecraftaibridge/schematics/SchematicManifest.java` (`ceef7df`) | `list`, `search` e `info` executados no servidor isolado para fixtures v2, v3 e desconhecida; `materials page` inspecionou a página única da fixture desconhecida | Manter cobertura de catálogo e testar novamente após mudanças no parser |
+| Catálogo e parser Sponge | `SchematicCatalog`, `SchematicParser`, `SchematicDocument`, `SchematicManifest` | `list`, `search`, `info`, `materials` e `materials page` executados no servidor isolado para fixtures v2, v3 e desconhecida; a saída literal está em `docs/clean-server-test.md` | Manter cobertura de catálogo e testar novamente após mudanças no parser |
 | Transformações de coordenadas e estados | `src/main/java/com/minecraftaibridge/schematics/SchematicTransform.java`, `src/main/java/com/minecraftaibridge/schematics/SchematicBlockStateTransform.java` (`ceef7df`) | GameTest NeoForge: 3 testes passaram para facing/espelho, axis e meia-altura | Manter as GameTests e ampliar cobertura se novas semânticas forem introduzidas |
-| Validação no registro e relatório de materiais | `src/main/java/com/minecraftaibridge/schematics/SchematicCommands.java` (`ceef7df`); diagnóstico `Needs attention` alterado nesta branch | Prints in-game confirmam materiais v2/v3 e recusa paginada do bloco desconhecido, sem calcular materiais; líquidos e block entities aparecem como `Needs attention` | Preservar a recusa integral diante de IDs desconhecidos e a saída paginada |
+| Validação no registro e relatório de materiais | `SchematicCommands`; diagnóstico `Needs attention` | Console do servidor isolado confirma materiais v2/v3 e recusa integral do bloco desconhecido; líquidos e block entities aparecem como `Needs attention` | Preservar a recusa integral diante de IDs desconhecidos e a saída paginada |
 | Comandos de operador somente leitura | `src/main/java/com/minecraftaibridge/schematics/SchematicCommands.java` (`ceef7df`): `list`, `search`, `info`, `materials`, `materials page`; nível de permissão 2 | `list`, `search`, `info` executados pelo console; `materials` para fixtures v2/v3 e desconhecida, e `materials page` para bloco desconhecido, executados como jogador | Nenhuma pendência de validação runtime identificada para os comandos de catálogo |
-| Testes | Testes unitários em `src/test/java/com/minecraftaibridge/schematics/SchematicParserTest.java`, `SchematicTransformTest.java`; GameTests em `src/main/java/com/minecraftaibridge/schematics/SchematicBlockStateTransformGameTests.java`; estrutura vazia em `src/main/resources/data/minecraftaibridge/structure/empty.nbt` | Os 3 GameTests passaram em NeoForge 21.1.215; execução JUnit vanilla sem loader NeoForge falha porque `LoadingModList` não está inicializado | Preservar GameTest Server isolado para validar estados Minecraft reais; não substituir por bootstrap vanilla incompleto |
+| Plano sem escrita | `SchematicBuildPlanner`, `SchematicBuildPlan` e `SchematicCommands`; `build plan ... [--replace]` | Cinco GameTests e prévia runtime de schematic conhecida e desconhecida; conflito de neve e lista de destruição confirmados com `--replace` | Prosseguir para C somente após manter todos os gates de build/teste; a execução continua desabilitada/não implementada |
+| Testes | Testes unitários em `src/test/java/com/minecraftaibridge/schematics/SchematicParserTest.java`, `SchematicTransformTest.java`; GameTests em `SchematicBlockStateTransformGameTests.java` e `SchematicBuildPlannerGameTests.java`; estrutura vazia em `src/main/resources/data/minecraftaibridge/structure/empty.nbt` | Oito GameTests passaram em NeoForge 21.1.215; execução JUnit vanilla sem loader NeoForge falha porque `LoadingModList` não está inicializado | Preservar GameTest Server isolado para validar estados Minecraft reais; não substituir por bootstrap vanilla incompleto |
 
 O procedimento de teste e os nomes das fixtures estão em
 `docs/clean-server-test.md`; as evidências de execução desta sessão também
@@ -34,29 +36,31 @@ Esses diagnósticos não autorizam colocar os blocos listados.
 
 Somente blocos não-ar suportados são candidatos ao construtor inicial. Ar na
 schematic representa vazio, não uma instrução para limpar blocos existentes.
-A política selecionada para blocos não-ar que já ocupam coordenadas de destino
-faz parte do plano; a primeira implementação deve oferecer
-`ABORT_ON_NON_AIR` e `SKIP_NON_AIR`, sem oferecer substituição neste milestone.
+A política padrão é `air_only`: qualquer destino não-ar é conflito e fica
+intocado. `--replace` seleciona explicitamente `replace_non_air`; a prévia
+agrega os tipos e quantidades que serão destruídos e lista posições até o
+limite diagnóstico, indicando qualquer truncamento. A prévia tem limite rígido
+de volume de 4096 blocos.
 
-## Operação única com aprovação — proposta
+## Plano e operação com aprovação
 
-O HUD seleciona a origem de destino e exibe a prévia transformada completa
-antes da aprovação. O cliente envia uma única solicitação tipada
-`apply_schematic_plan`, não uma sequência de chamadas MCP por bloco. A
-solicitação referencia o hash do plano calculado pelo servidor; o hash cobre
-uma serialização canônica versionada de:
+`/minecraftaibridge build plan <arquivo> <x> <y> <z> <rotação> <espelho>`
+gera apenas a prévia e nunca altera o mundo. A forma `--replace` é opcional e
+explícita. O hash v1 é SHA-256 de uma serialização canônica versionada com:
 
-- SHA-256 do conteúdo da schematic, formato/versão e lista normalizada de blocos;
-- dimensão de destino e origem selecionada pelo HUD;
+- SHA-256 do conteúdo e nome do arquivo;
+- dimensão e origem de destino;
 - rotação e espelhamento;
-- política de conflito com blocos não-ar; e
-- tratamento explícito do ar da schematic como operação sem efeito.
+- política `air_only` ou `replace_non_air`.
 
-O servidor recalcula e valida o plano. Um operador do servidor precisa aprovar
-aquele hash exato uma vez dentro do jogo, depois de ver o resumo e a prévia. A
-aprovação é de uso único, expira e não pode vir de uma solicitação MCP nem ser
-inferida do texto do chat. A configuração server-side `allowSchematicBuild`
-permanece desativada por padrão; desativada, aprovação e execução são recusadas.
+Na Fase C, `build propose`, `build approve <id>`, `build cancel <id>` e
+`build undo <id>` serão comandos de operador. A proposta referencia o hash
+recalculado pelo servidor; um operador deve aprovar o ID dentro do jogo depois
+de conferir esse hash e o resumo. A aprovação é de uso único, expira e não
+pode vir de uma solicitação MCP nem ser inferida do texto do chat. A
+configuração server-side `allowSchematicBuild` permanece desativada por padrão;
+desativada, proposta/aprovação e execução são recusadas. MCP poderá solicitar
+proposta e ler status, mas nunca aprovar, cancelar ou desfazer.
 
 Antes da primeira escrita, o servidor precisa verificar todo o volume de
 destino: altura/limites de coordenadas, chunks carregados, estados presentes no
@@ -65,7 +69,8 @@ carregamento de chunks. As verificações de permissão precisam usar hooks/APIs
 públicas confirmadas para os sistemas de claims/proteção ativos e falhar de
 forma fechada quando não for possível comprovar a proteção; escritas diretas
 de estado não podem contornar esses sistemas. Revalidar estado do alvo, chunk
-e permissão imediatamente antes de cada escrita, na thread do servidor lógico.
+e permissão imediatamente antes da primeira escrita e a cada fatia de ticks,
+na thread do servidor lógico.
 
 A execução é serializada e distribuída entre ticks, com limites rígidos de
 blocos e tempo por tick. Persistir um diário write-ahead antes da primeira
@@ -74,8 +79,8 @@ resultado aplicado. Cancelamento ou falha interrompe as escritas seguintes e
 informa o resultado parcial exato; não alegar atomicidade nem repetir
 automaticamente.
 
-Desfazer é uma operação tipada separada, referenciada pelo ID da operação
-concluída. Para cada posição registrada, restaurar o estado anterior somente se
+Desfazer é uma operação separada, referenciada pelo ID da operação. Para cada
+posição registrada, restaurar o estado anterior somente se
 o estado atual ainda for igual ao aplicado pela operação e o chunk já estiver
 carregado. Conflitos, chunks descarregados ou verificações de proteção negadas
 permanecem intocados e são informados. Nunca sobrescrever alterações

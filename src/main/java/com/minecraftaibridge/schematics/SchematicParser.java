@@ -4,8 +4,11 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -55,7 +58,7 @@ public final class SchematicParser {
                 }
             }
             validateNbtTree(root);
-            return parseSponge(fileName, root);
+            return parseSponge(fileName, root, sha256(fileBytes));
         } catch (SchematicException exception) {
             throw exception;
         } catch (IOException | RuntimeException exception) {
@@ -109,7 +112,8 @@ public final class SchematicParser {
         }
     }
 
-    private static SchematicDocument parseSponge(String fileName, CompoundTag root) throws SchematicException {
+    private static SchematicDocument parseSponge(String fileName, CompoundTag root, String contentSha256)
+            throws SchematicException {
         CompoundTag schematic = root.contains("Schematic", Tag.TAG_COMPOUND)
                 ? root.getCompound("Schematic")
                 : root;
@@ -221,8 +225,17 @@ public final class SchematicParser {
                 nonAirBlocks,
                 metadata(schematic, "Name"),
                 metadata(schematic, "Author"),
-                blockCounts
+                blockCounts,
+                contentSha256
         );
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new ExceptionInInitializerError(exception);
+        }
     }
 
     private static List<SchematicDocument.PaletteEntry> parsePalette(CompoundTag paletteTag)

@@ -51,12 +51,22 @@ informativa. `.schematic`, `.litematic` e
 `.nbt` continuam disponíveis somente na prévia TypeScript e são marcados como
 não suportados pelo catálogo Java.
 
+`/minecraftaibridge build plan <arquivo> <x> <y> <z> <rotação> <espelho>`
+gera uma prévia somente leitura. Use `none`, `cw90`, `cw180` ou `ccw90` para a
+rotação; espelho aceita `none`, `x` ou `z`. A política padrão só aceita
+destinos em ar; o sufixo `--replace` inclui substituições explícitas e mostra
+os tipos/quantidades destruídos. A v1 limita o volume do plano a 4096 blocos,
+recusa conteúdo `Needs attention`, altura/borda inválida e chunks não
+carregados, sem forçar carregamento. O hash SHA-256 liga conteúdo, dimensão,
+origem, transformação e política. A prévia não escreve no mundo.
+
 `runServer` usa um diretório de execução de desenvolvimento e pode exigir
 aceitação da EULA. Não automatize aceite para uma instalação de produção.
 
-`runGameTestServer` executa os testes reais de `BlockState` em NeoForge; sua
-configuração usa `run/gameTestServer` e porta efêmera para não interferir no
-servidor limpo que pode estar ativo em `test-environment`.
+`runGameTestServer` executa os testes reais de `BlockState` e do plano de
+schematic em NeoForge; sua configuração usa `run/gameTestServer` e porta
+efêmera para não interferir no servidor limpo que pode estar ativo em
+`test-environment`.
 
 ## Ciclo rápido e compatibilidade
 

@@ -7,6 +7,7 @@ import com.minecraftaibridge.MinecraftAIBridge;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -97,6 +98,26 @@ public final class SchematicCommands {
                                                                     );
                                                                 })))))
                         )
+                        .then(Commands.literal("build")
+                                .then(Commands.literal("plan")
+                                        .then(Commands.argument("file", StringArgumentType.string())
+                                                .then(Commands.argument("x", IntegerArgumentType.integer())
+                                                        .then(Commands.argument("y", IntegerArgumentType.integer())
+                                                                .then(Commands.argument("z", IntegerArgumentType.integer())
+                                                                        .then(Commands.argument("rotation", StringArgumentType.word())
+                                                                                .then(Commands.argument("mirror", StringArgumentType.word())
+                                                                                        .executes(context -> runBuildPlan(context, false))
+                                                                                        .then(Commands.literal("--replace")
+                                                                                                .executes(context -> runBuildPlan(context, true))
+                                                                                        )
+                                                                                )
+                                                                        )
+                                                                )
+                                                        )
+                                                )
+                                        )
+                                )
+                        )
         );
     }
 
@@ -118,6 +139,62 @@ public final class SchematicCommands {
         CommandSourceStack source = context.getSource();
         SchematicCatalog catalog = new SchematicCatalog(FMLPaths.GAMEDIR.get().resolve("schematics"));
         return submit(source, () -> catalog.readDocument(fileName), result -> response.accept(source, result));
+    }
+
+    private static int runBuildPlan(CommandContext<CommandSourceStack> context, boolean replace) {
+        CommandSourceStack source = context.getSource();
+        String fileName = StringArgumentType.getString(context, "file");
+        int x = IntegerArgumentType.getInteger(context, "x");
+        int y = IntegerArgumentType.getInteger(context, "y");
+        int z = IntegerArgumentType.getInteger(context, "z");
+        SchematicTransform.Rotation rotation;
+        SchematicTransform.Mirror mirror;
+        try {
+            rotation = parseRotation(StringArgumentType.getString(context, "rotation"));
+            mirror = parseMirror(StringArgumentType.getString(context, "mirror"));
+        } catch (IllegalArgumentException exception) {
+            source.sendFailure(Component.literal("Build plan refused: " + exception.getMessage()));
+            return 0;
+        }
+
+        SchematicTransform.Position origin = new SchematicTransform.Position(x, y, z);
+        return runDocument(context, fileName, (commandSource, document) -> {
+            SchematicBuildPlan plan;
+            try {
+                plan = SchematicBuildPlanner.create(
+                        document,
+                        commandSource.getServer().registryAccess().registryOrThrow(Registries.BLOCK),
+                        SchematicBuildPlanner.worldView(commandSource.getLevel()),
+                        origin,
+                        rotation,
+                        mirror,
+                        replace
+                );
+            } catch (IllegalArgumentException exception) {
+                commandSource.sendFailure(Component.literal("Build plan refused: " + exception.getMessage()));
+                return;
+            }
+            sendBuildPlan(commandSource, plan);
+        });
+    }
+
+    private static SchematicTransform.Rotation parseRotation(String value) {
+        return switch (value.toLowerCase(Locale.ROOT)) {
+            case "none" -> SchematicTransform.Rotation.NONE;
+            case "cw90" -> SchematicTransform.Rotation.CLOCKWISE_90;
+            case "cw180" -> SchematicTransform.Rotation.CLOCKWISE_180;
+            case "ccw90" -> SchematicTransform.Rotation.COUNTERCLOCKWISE_90;
+            default -> throw new IllegalArgumentException("rotation must be none, cw90, cw180, or ccw90.");
+        };
+    }
+
+    private static SchematicTransform.Mirror parseMirror(String value) {
+        return switch (value.toLowerCase(Locale.ROOT)) {
+            case "none" -> SchematicTransform.Mirror.NONE;
+            case "x" -> SchematicTransform.Mirror.X;
+            case "z" -> SchematicTransform.Mirror.Z;
+            default -> throw new IllegalArgumentException("mirror must be none, x, or z.");
+        };
     }
 
     private static <T> int submit(
@@ -190,6 +267,75 @@ public final class SchematicCommands {
                 + " " + dimensions
                 + " " + blocks
                 + " status=" + manifest.status();
+    }
+
+    private static void sendBuildPlan(CommandSourceStack source, SchematicBuildPlan plan) {
+        source.sendSuccess(() -> Component.literal("Schematic build plan preview; no blocks were changed."), false);
+        source.sendSuccess(() -> Component.literal(
+                "Plan hash=sha256:" + plan.hash()
+                        + " file=" + plan.sourceFile()
+                        + " dimension=" + plan.dimension()
+                        + " origin=" + plan.origin().x() + "," + plan.origin().y() + "," + plan.origin().z()
+        ), false);
+        source.sendSuccess(() -> Component.literal(
+                "Transform rotation=" + plan.rotation().name().toLowerCase(Locale.ROOT)
+                        + " mirror=" + plan.mirror().name().toLowerCase(Locale.ROOT)
+                        + " policy=" + (plan.replace() ? "replace_non_air" : "air_only")
+                        + " size=" + plan.size().x() + "x" + plan.size().y() + "x" + plan.size().z()
+                        + " volume=" + plan.volume()
+        ), false);
+        source.sendSuccess(() -> Component.literal(
+                "Preflight=" + (plan.preflightPassed() ? "ready" : "blocked")
+                        + " changes=" + plan.changes().size()
+                        + " unchanged=" + plan.unchangedCount()
+                        + " conflicts=" + plan.conflictCount()
+                        + " needs_attention=" + plan.needsAttentionCount()
+        ), false);
+        source.sendSuccess(() -> Component.literal("New blocks: " + blockCounts(plan.newBlocks())), false);
+        source.sendSuccess(() -> Component.literal(
+                "Blocks to destroy: " + blockCounts(plan.replacedBlocks())
+        ), false);
+        if (!plan.conflictingBlocks().isEmpty()) {
+            source.sendFailure(Component.literal(
+                    "Conflicting non-air blocks: " + blockCounts(plan.conflictingBlocks())
+            ));
+        }
+        plan.conflicts().forEach(message -> source.sendFailure(Component.literal(message)));
+        if (plan.conflictDetailsOmitted() > 0) {
+            source.sendFailure(Component.literal(
+                    "Conflict list truncated: displayed " + plan.conflicts().size()
+                            + "; " + plan.conflictDetailsOmitted() + " omitted."
+            ));
+        }
+        plan.needsAttention().forEach(message -> source.sendFailure(Component.literal(message)));
+        if (plan.needsAttentionOmitted() > 0) {
+            source.sendFailure(Component.literal(
+                    "Needs attention list truncated: displayed " + plan.needsAttention().size()
+                            + "; " + plan.needsAttentionOmitted() + " omitted."
+            ));
+        }
+        plan.replacementDetails().forEach(message -> source.sendFailure(Component.literal(message)));
+        if (plan.replacementDetailsOmitted() > 0) {
+            source.sendFailure(Component.literal(
+                    "Destruction position list truncated: displayed " + plan.replacementDetails().size()
+                            + "; " + plan.replacementDetailsOmitted() + " omitted. Type totals are complete."
+            ));
+        }
+        if (plan.needsAttentionCount() == 0) {
+            source.sendSuccess(() -> Component.literal("Needs attention: none."), false);
+        }
+        if (plan.preflightPassed() && plan.changes().isEmpty()) {
+            source.sendSuccess(() -> Component.literal("No changes are required at the destination."), false);
+        }
+    }
+
+    private static String blockCounts(Map<String, Integer> counts) {
+        if (counts.isEmpty()) {
+            return "none";
+        }
+        return counts.entrySet().stream()
+                .map(entry -> entry.getKey() + " x" + entry.getValue())
+                .collect(java.util.stream.Collectors.joining(", "));
     }
 
     private static void sendMaterials(CommandSourceStack source, SchematicDocument document) {

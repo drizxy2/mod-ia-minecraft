@@ -40,6 +40,7 @@ class SchematicParserTest {
         assertEquals(3, document.uniqueBlockTypes());
         assertEquals("Runtime Test Fixture", document.metadataName());
         assertEquals("Minecraft AI Bridge", document.metadataAuthor());
+        assertEquals(sha256(fixture), document.contentSha256());
         assertEquals(1, document.blockEntityCount());
         assertEquals(0, document.unlocatedBlockEntityCount());
         assertTrue(document.hasBlockEntityAt(3));
@@ -66,6 +67,7 @@ class SchematicParserTest {
         assertEquals(1, document.blockEntityCount());
         assertTrue(document.hasBlockEntityAt(3));
         assertEquals("Runtime Test Fixture v3", document.metadataName());
+        assertEquals(sha256(fixtureBytes("/schematics/sponge-v3.schem.b64")), document.contentSha256());
         assertEquals(1, document.blockCounts().get("minecraft:chest"));
     }
 

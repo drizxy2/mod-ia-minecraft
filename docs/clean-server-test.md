@@ -304,3 +304,47 @@ Três GameTests passaram em `.\gradlew.bat runGameTestServer`:
 `rotatesAndMirrorsFacing`, `rotatesPillarAxisAndKeepsItUnderMirror` e
 `preservesStairHalfUnderRotationAndMirror`. Nenhum bloco do mundo dedicado foi
 alterado.
+
+### Prévia da Fase B em 2026-11-11
+
+O JAR de build e o JAR instalado em `mods` tinham SHA-256
+`DA3CD681B845FDF72411522B44656B0E75DE2591AD864C2E0EB6E1E94CD27BAC`.
+Os três comandos abaixo foram executados pelo console no servidor isolado. A
+prévia não escreveu blocos; a fixture conhecida reportou dois itens `Needs
+attention` e um destino de neve já ocupado, e `--replace` listou a neve que
+seria destruída.
+
+```text
+--- /minecraftaibridge build plan schematic-catalog-unknown.schem 0 64 0 none none ---
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic build plan preview; no blocks were changed.
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Plan hash=sha256:af58815e1a62b8cba2c2ee1661cd04c628832a8e0a3abeb975371b8accf3e860 file=schematic-catalog-unknown.schem dimension=minecraft:overworld origin=0,64,0
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Transform rotation=none mirror=none policy=air_only size=1x1x1 volume=1
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Preflight=blocked changes=0 unchanged=0 conflicts=0 needs_attention=1
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: New blocks: none
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Blocks to destroy: none
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: missingmod:not_real_block at 0,0,0 (unknown_block).
+--- /minecraftaibridge build plan schematic-catalog-fixture.schem 0 64 0 none none ---
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic build plan preview; no blocks were changed.
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Plan hash=sha256:05e5ba3bfb84adaf358fe3bb3b89bc74a4278bcc88424f2ad99dd8b394cc002c file=schematic-catalog-fixture.schem dimension=minecraft:overworld origin=0,64,0
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Transform rotation=none mirror=none policy=air_only size=2x1x2 volume=4
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Preflight=blocked changes=0 unchanged=0 conflicts=1 needs_attention=2
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: New blocks: none
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Blocks to destroy: none
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Conflicting non-air blocks: minecraft:snow x1
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Conflict: non-air minecraft:snow at 1,64,0; pass --replace to include it in the destruction preview.
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:water[level=0] at 0,0,1 (liquid, no_placement_item).
+[12:54:56] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:chest[facing=north,type=single,waterlogged=false] at 1,0,1 (block_entity).
+--- /minecraftaibridge build plan schematic-catalog-fixture.schem 0 64 0 none none --replace ---
+[12:54:57] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:54:57] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic build plan preview; no blocks were changed.
+[12:54:57] [Server thread/INFO] [minecraft/MinecraftServer]: Plan hash=sha256:cd23c2030057f790f408add314cb0833626ac0f266529792134066c8d0edc0ab file=schematic-catalog-fixture.schem dimension=minecraft:overworld origin=0,64,0
+[12:54:57] [Server thread/INFO] [minecraft/MinecraftServer]: Transform rotation=none mirror=none policy=replace_non_air size=2x1x2 volume=4
+[12:54:57] [Server thread/INFO] [minecraft/MinecraftServer]: Preflight=blocked changes=1 unchanged=0 conflicts=0 needs_attention=2
+[12:54:57] [Server thread/INFO] [minecraft/MinecraftServer]: New blocks: none
+[12:54:57] [Server thread/INFO] [minecraft/MinecraftServer]: Blocks to destroy: minecraft:snow x1
+[12:54:57] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:water[level=0] at 0,0,1 (liquid, no_placement_item).
+[12:54:57] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:chest[facing=north,type=single,waterlogged=false] at 1,0,1 (block_entity).
+[12:54:57] [Server thread/INFO] [minecraft/MinecraftServer]: Will destroy minecraft:snow at 1,64,0 and place minecraft:stone.
+```
