@@ -1,8 +1,8 @@
 # Milestone 1: construção por schematic
 
 Este documento acompanha a construção por schematic, cuja autoridade é o
-servidor. As Fases A, B e C estão implementadas; HUD cliente e ferramentas MCP
-continuam pendentes. O formato inicial é Sponge `.schem` v2/v3.
+servidor. As Fases A, B, C e D estão implementadas; as ferramentas MCP
+específicas continuam pendentes. O formato inicial é Sponge `.schem` v2/v3.
 
 ## Base existente do catálogo
 
@@ -17,7 +17,24 @@ As evidências atuais de runtime estão em `docs/clean-server-test.md`.
 | Comandos de operador somente leitura | `src/main/java/com/minecraftaibridge/schematics/SchematicCommands.java` (`ceef7df`): `list`, `search`, `info`, `materials`, `materials page`; nível de permissão 2 | `list`, `search`, `info` executados pelo console; `materials` para fixtures v2/v3 e desconhecida, e `materials page` para bloco desconhecido, executados como jogador | Nenhuma pendência de validação runtime identificada para os comandos de catálogo |
 | Plano sem escrita | `SchematicBuildPlanner`, `SchematicBuildPlan` e `SchematicCommands`; `build plan ... [--replace]` | Cinco GameTests e prévia runtime de schematics conhecida/desconhecida; conflito de neve e lista de destruição confirmados com `--replace` | Preservar as verificações de estado, altura, borda e chunks |
 | Execução server-side | `SchematicBuildService`, `SchematicBuildJournal`, `SchematicBuildProtection`, `BridgeConfig` | 13 GameTests passaram; servidor dedicado confirmou proposta recusada com a escrita desativada. Diário SavedData registra estado anterior e progresso | Nenhuma integração de claims está registrada; escrita dedicada e compatibilidade com claims permanecem não verificadas |
+| HUD cliente | `SchematicPlacementHud`, `SchematicPlacementState`, `SchematicHudConfig`; eventos NeoForge de renderização, camada GUI e key mapping | `npm test` (22/22), `npm run build`, `.\gradlew.bat test runGameTestServer build` (13/13); inspeção visual ainda não executada | Seguir `docs/milestone-1-manual-test.md`; cópia cliente/servidor deve coincidir em multiplayer |
 | Testes | Testes unitários em `src/test/java/com/minecraftaibridge/schematics/SchematicParserTest.java`, `SchematicTransformTest.java`; GameTests em `SchematicBlockStateTransformGameTests.java`, `SchematicBuildPlannerGameTests.java` e `SchematicBuildServiceGameTests.java` | 13 GameTests passaram em NeoForge 21.1.215. O runtime dedicado foi somente leitura; a execução sintética ocorreu em `run/gameTestServer` | Preservar o GameTest Server isolado; não substituir por bootstrap vanilla incompleto |
+
+## HUD de posicionamento (Fase D)
+
+No cliente, o atalho **B** abre a prévia; o bloco adjacente à face apontada
+define a origem inicial. **N** seleciona a próxima schematic; os atalhos X/Z/Y
+ajustam deslocamento. Rotação, espelho e política usam
+`SchematicPlacementState`; o planejador comum calcula os mesmos estados,
+conflitos, política e hash canônico usados no servidor. O modelo do fantasma é
+translúcido; conflitos e blocos que serão substituídos têm realce vermelho.
+
+O atalho **Enter** envia somente `/minecraftaibridge build propose`; ele não
+aprova nem executa. O HUD cliente pode divergir da cópia no servidor remoto, por
+isso o chat do servidor contém o resultado autoritativo e deve ser conferido
+antes da aprovação. Ativação e opacidade são opções CLIENT; todos os atalhos
+podem ser reconfigurados no menu Controls. A inspeção visual manual está
+pendente; o roteiro está em `docs/milestone-1-manual-test.md`.
 
 O procedimento de teste e as saídas literais estão em
 `docs/clean-server-test.md`. O servidor dedicado permaneceu sem escrita; os

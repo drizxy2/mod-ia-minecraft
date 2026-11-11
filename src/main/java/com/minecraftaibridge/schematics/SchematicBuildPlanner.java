@@ -111,6 +111,7 @@ public final class SchematicBuildPlanner {
         List<String> conflicts = new ArrayList<>();
         List<String> needsAttention = new ArrayList<>();
         List<String> replacementDetails = new ArrayList<>();
+        List<SchematicBuildPlan.PreviewBlock> previewBlocks = new ArrayList<>();
         List<SchematicBuildPlan.Change> changes = new ArrayList<>();
         PaletteResolution[] palette = resolvePalette(document, blockRegistry);
         int conflictCount = 0;
@@ -166,6 +167,9 @@ public final class SchematicBuildPlanner {
             }
 
             if (destination.getY() < world.minBuildHeight() || destination.getY() >= world.maxBuildHeight()) {
+                previewBlocks.add(new SchematicBuildPlan.PreviewBlock(
+                        destination.immutable(), desired, SchematicBuildPlan.PreviewKind.CONFLICT
+                ));
                 conflictCount += addDiagnostic(
                         conflicts,
                         "Conflict: destination " + position(destination) + " is outside build height "
@@ -174,6 +178,9 @@ public final class SchematicBuildPlanner {
                 continue;
             }
             if (!world.insideWorldBorder(destination)) {
+                previewBlocks.add(new SchematicBuildPlan.PreviewBlock(
+                        destination.immutable(), desired, SchematicBuildPlan.PreviewKind.CONFLICT
+                ));
                 conflictCount += addDiagnostic(
                         conflicts,
                         "Conflict: destination " + position(destination) + " is outside the world border."
@@ -181,6 +188,9 @@ public final class SchematicBuildPlanner {
                 continue;
             }
             if (!world.isChunkLoaded(destination)) {
+                previewBlocks.add(new SchematicBuildPlan.PreviewBlock(
+                        destination.immutable(), desired, SchematicBuildPlan.PreviewKind.CONFLICT
+                ));
                 conflictCount += addDiagnostic(
                         conflicts,
                         "Conflict: chunk is not loaded at " + position(destination) + "; chunks are never force-loaded."
@@ -190,6 +200,9 @@ public final class SchematicBuildPlanner {
 
             BlockState previous = world.getBlockState(destination);
             if (previous.hasBlockEntity()) {
+                previewBlocks.add(new SchematicBuildPlan.PreviewBlock(
+                        destination.immutable(), desired, SchematicBuildPlan.PreviewKind.NEEDS_ATTENTION
+                ));
                 needsAttentionCount += addDiagnostic(
                         needsAttention,
                         "Needs attention: destination " + position(destination)
@@ -198,6 +211,9 @@ public final class SchematicBuildPlanner {
                 continue;
             }
             if (!previous.getFluidState().isEmpty()) {
+                previewBlocks.add(new SchematicBuildPlan.PreviewBlock(
+                        destination.immutable(), desired, SchematicBuildPlan.PreviewKind.NEEDS_ATTENTION
+                ));
                 needsAttentionCount += addDiagnostic(
                         needsAttention,
                         "Needs attention: destination " + position(destination)
@@ -206,11 +222,20 @@ public final class SchematicBuildPlanner {
                 continue;
             }
             if (previous.isAir()) {
+                previewBlocks.add(new SchematicBuildPlan.PreviewBlock(
+                        destination.immutable(), desired, SchematicBuildPlan.PreviewKind.PLACE
+                ));
                 newBlocks.merge(blockId(blockRegistry, desired), 1, Integer::sum);
                 changes.add(new SchematicBuildPlan.Change(destination.immutable(), previous, desired));
             } else if (previous.equals(desired)) {
+                previewBlocks.add(new SchematicBuildPlan.PreviewBlock(
+                        destination.immutable(), desired, SchematicBuildPlan.PreviewKind.UNCHANGED
+                ));
                 unchangedCount++;
             } else if (replace) {
+                previewBlocks.add(new SchematicBuildPlan.PreviewBlock(
+                        destination.immutable(), desired, SchematicBuildPlan.PreviewKind.REPLACE
+                ));
                 String previousBlockId = blockId(blockRegistry, previous);
                 replacedBlocks.merge(previousBlockId, 1, Integer::sum);
                 if (replacementDetails.size() < MAX_REPLACEMENT_DETAILS) {
@@ -223,6 +248,9 @@ public final class SchematicBuildPlanner {
                 }
                 changes.add(new SchematicBuildPlan.Change(destination.immutable(), previous, desired));
             } else {
+                previewBlocks.add(new SchematicBuildPlan.PreviewBlock(
+                        destination.immutable(), desired, SchematicBuildPlan.PreviewKind.CONFLICT
+                ));
                 String previousBlockId = blockId(blockRegistry, previous);
                 conflictingBlocks.merge(previousBlockId, 1, Integer::sum);
                 conflictCount += addDiagnostic(
@@ -270,6 +298,7 @@ public final class SchematicBuildPlanner {
                 conflicts,
                 needsAttention,
                 replacementDetails,
+                previewBlocks,
                 changes
         );
     }

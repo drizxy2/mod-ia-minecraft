@@ -328,8 +328,10 @@ cancelar ou desfazer. A configuração server-side `allowSchematicBuild` é
 carregados, distribui escrita em ticks e persiste o diário necessário para
 desfazer sem sobrescrever estados alterados. Sem claims conhecidos, a
 construção é recusada por padrão; permitir sem claims exige configuração
-explícita e gera aviso. A HUD cliente e as ferramentas MCP específicas de
-schematic permanecem pendentes.
+explícita e gera aviso. A HUD cliente usa o mesmo planejador e transformação,
+mostra o hash completo e envia somente uma solicitação `build propose`; a
+aprovação continua dentro do jogo. As ferramentas MCP específicas de schematic
+permanecem pendentes.
 
 Ao iniciar o mod no cliente físico, ele cria
 `<diretório da instância>/schematics` se a pasta não existir. O servidor MCP
@@ -338,8 +340,8 @@ caminho pela ponte local autenticada e o MCP o usa sem configuração manual.
 `MINECRAFT_SCHEMATICS_DIR` continua como override. Um servidor dedicado não
 anuncia nem cria a pasta do cliente.
 
-Download externo, HUD de posicionamento e execução sem jogador continuam não
-implementados.
+Download externo e execução sem jogador continuam não implementados. O roteiro
+manual de inspeção visual do HUD está em `docs/milestone-1-manual-test.md`.
 
 Sequência sugerida:
 
@@ -359,9 +361,9 @@ Sequência sugerida:
    execução em lotes na thread do servidor, cancelamento e resultado verificado.
 7. Só então usar a progressão até a ATM Star como cenário de integração e medir
    quais etapas são realmente concluídas no ATM10 e versão testados.
-8. A prévia local TypeScript e o catálogo Java somente leitura de Sponge
-   `.schem` v2/v3 estão implementados; download, HUD e aplicação no mundo
-   permanecem fora do escopo atual.
+8. A prévia local TypeScript, o catálogo Java Sponge `.schem` v2/v3, a execução
+   server-side com aprovação e o HUD cliente estão implementados; download
+   externo e ferramentas MCP de schematic seguem pendentes.
 
 Esse plano não presume compatibilidade universal nem sucesso da progressão:
 receitas, quests, integrações e comportamento podem mudar entre versões e
@@ -723,7 +725,7 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 11 | Consultar progresso de quests FTB sem escrita e receitas efetivas do servidor | Contratos e implementações read-only concluídos; validação runtime ATM10 pendente |
 | 12 | UI no cliente MCP (ex.: VS Code/Claude); sem suporte, oferecer ações/informações em texto e perguntar se abre o navegador | Planejada |
 | 13 | Validar coexistência com ATM10 e outros conjuntos representativos | Fase final; pendente |
-| 14 | Milestone 1: construção por schematic | Fases A–C implementadas; configuração de escrita desativada por padrão; HUD e ferramentas MCP de schematic pendentes em `docs/milestone-1-progress.md` |
+| 14 | Milestone 1: construção por schematic | Fases A–D implementadas; configuração de escrita desativada por padrão; ferramentas MCP de schematic pendentes em `docs/milestone-1-progress.md` |
 
 
 ### Etapa 4 concluída: inspeção de um bloco

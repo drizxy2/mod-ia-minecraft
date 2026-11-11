@@ -10,7 +10,7 @@ mundos/instâncias fora de `test-environment` estão fora do escopo.
 | A — validar catálogo e transformações | FEITA | `list`, `search`, `info`, `materials` e `materials page` executados no servidor isolado com fixtures Sponge v2, v3 e bloco desconhecido; saída literal em `docs/clean-server-test.md`. Três GameTests cobrem `facing`, `axis` e meia-altura. `npm test`, `npm run build`, `.\gradlew.bat build` e `.\gradlew.bat runGameTestServer` passaram. JAR instalado e de build: `E179B6CB09665AD296A2C6385110A559AD8E71B45A815E89FD2AFD56B3FC1452`. |
 | B — plano sem escrita | FEITA | `build plan` implementado como prévia read-only, com hash SHA-256 de conteúdo/nome/dimensão/origem/rotação/espelho/política, diff por tipo e quantidade, `--replace`, Needs attention e checagens de volume (máximo 4096), altura, borda e chunks carregados. Cinco GameTests cobrem hash, diff, política, limites e conteúdo recusado; runtime no servidor isolado com `--replace` está em `docs/clean-server-test.md`. Nenhum bloco foi escrito. |
 | C — execução server-side | FEITA | `allowSchematicBuild=false`, volume máximo configurável (até 4096), blocos/tick (padrão 16, até 128), proposta/aprovação/cancelamento/status/undo, aprovação de operador no jogo ligada ao hash e expiração de 5 minutos. Revalida todos os destinos e proteções por fatia, nunca força chunks, persiste diário no SavedData e desfaz somente estados ainda esperados. Proteção padrão verifica altura/borda/spawn/permissão; sem claims, recusa por padrão, com opção explícita e aviso. 13 GameTests passaram: cancelamento pendente/ativo, falha parcial, undo, proteção e fases A/B. Gates `npm test` (22/22), `npm run build`, `.\gradlew.bat build` e `.\gradlew.bat runGameTestServer` passaram. No servidor dedicado, com RCON desativado, `schem list`, plano sem escrita e proposta recusada por `schematic_build_disabled` foram registrados em `docs/clean-server-test.md`; o executor foi exercitado no GameTest isolado, sem habilitar escrita dedicada. SHA-256 build/instalado após a última revisão: `519B52583C2BF2D4FFFA757255B35208DF9E2A6F689BD9C9213EFAE96C24E74B`. |
-| D — HUD cliente | PENDENTE | Confirmar APIs NeoForge 21.1.215 de renderização/configuração antes de usar; implementar fantasma com mover/girar/espelhar, hash, conflitos em vermelho, atalhos/configuração e documento de teste manual. Compilar e testar lógica pura; inspeção visual fica para execução manual. |
+| D — HUD cliente | FEITA | APIs NeoForge 21.1.215 de renderização, GUI, key mappings e config CLIENT confirmadas. HUD compartilha planejador/transformação/hash com o servidor; origem na face apontada, fantasma translúcido, conflitos/substituições em vermelho, atalhos configuráveis, config de ativação/opacidade e Enter envia somente `build propose`. `npm test` (22/22), `npm run build`, `.\gradlew.bat test runGameTestServer build` (13/13 GameTests) passaram. Compilação reporta uso de `LevelReader.hasChunkAt` deprecated, também usado pelo planejador e executor; sem falhas. Roteiro manual em `docs/milestone-1-manual-test.md`; inspeção visual continua pendente do usuário. |
 | E — ferramentas MCP | PENDENTE | Adicionar list/search/info/materials e depois `propose_schematic_build` e `get_schematic_build_status`, atualizando JSON Schema, Zod, Java, documentação e testes em conjunto. MCP não aprova, cancela nem desfaz. Escrita continua desativada por padrão. |
 
 ## Detalhes da validação da Fase A
@@ -39,8 +39,20 @@ mundos/instâncias fora de `test-environment` estão fora do escopo.
 - Servidor filho PID 26568 terminou normalmente (exit code 0). JAR instalado
   corresponde ao build pelo hash listado acima.
 - Não há integração de claims conhecida nem foi validado um provider de claims.
-  Também não foram testados HUD, ATM10 ou qualquer mundo fora de
-  `test-environment`.
+  Também não foram testados ATM10 ou qualquer mundo fora de `test-environment`.
 
-Próximo passo: começar D somente após os gates da C (já aprovados). E continua
-pendente; o MCP não deve aprovar, cancelar ou desfazer operações.
+## Detalhes da Fase D
+
+- O HUD usa `SchematicPlacementState`, `SchematicTransform` e
+  `SchematicBuildPlanner`; Enter envia apenas uma proposta. `allowSchematicBuild`
+  permanece `false` por padrão.
+- `npm test` passou com 22 testes, `npm run build` passou e
+  `.\gradlew.bat test runGameTestServer build` passou com 13 GameTests.
+- O compilador avisou sobre `LevelReader.hasChunkAt` deprecated, usado também
+  pelo planejador e executor. Isso não impediu a compilação.
+- O cliente não foi iniciado para inspeção visual; execute o roteiro em
+  `docs/milestone-1-manual-test.md`. Em multiplayer, a cópia da schematic no
+  cliente deve corresponder à cópia do servidor.
+
+Próximo passo: iniciar E após os gates da D (aprovados). O MCP não deve aprovar,
+cancelar ou desfazer operações.

@@ -79,6 +79,11 @@ falha parcial, proteção e undo; sua configuração usa `run/gameTestServer` e
 porta efêmera para não interferir no servidor limpo que pode estar ativo em
 `test-environment`.
 
+O HUD de posicionamento tem um roteiro visual manual em
+`docs/milestone-1-manual-test.md`. Execute-o somente em um cliente descartável
+NeoForge conectado ao servidor de `test-environment`; mantenha a escrita
+desativada por padrão e confira o hash/ID informado pelo servidor no chat.
+
 ## Ciclo rápido e compatibilidade
 
 - Use o servidor NeoForge limpo, sem ATM10, em

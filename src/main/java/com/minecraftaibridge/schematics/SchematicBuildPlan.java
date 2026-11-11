@@ -30,8 +30,20 @@ public record SchematicBuildPlan(
         List<String> conflicts,
         List<String> needsAttention,
         List<String> replacementDetails,
+        List<PreviewBlock> previewBlocks,
         List<Change> changes
 ) {
+    public enum PreviewKind {
+        PLACE,
+        REPLACE,
+        CONFLICT,
+        UNCHANGED,
+        NEEDS_ATTENTION
+    }
+
+    public record PreviewBlock(BlockPos position, BlockState desiredState, PreviewKind kind) {
+    }
+
     public record Change(BlockPos position, BlockState previousState, BlockState desiredState) {
     }
 
@@ -42,6 +54,7 @@ public record SchematicBuildPlan(
         conflicts = List.copyOf(conflicts);
         needsAttention = List.copyOf(needsAttention);
         replacementDetails = List.copyOf(replacementDetails);
+        previewBlocks = List.copyOf(previewBlocks);
         changes = List.copyOf(changes);
     }
 

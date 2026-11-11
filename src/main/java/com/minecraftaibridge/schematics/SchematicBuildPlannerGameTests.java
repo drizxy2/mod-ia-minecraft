@@ -86,6 +86,9 @@ public final class SchematicBuildPlannerGameTests {
         helper.assertTrue(!plan.hash().equals(differentContentPlan.hash()), "The file content must be included in the hash.");
         helper.assertTrue(plan.newBlocks().get("minecraft:stone") == 1, "The plan must count the new stone block.");
         helper.assertTrue(plan.changes().size() == 1, "The plan must retain the proposed change.");
+        helper.assertTrue(plan.previewBlocks().size() == 1
+                        && plan.previewBlocks().getFirst().kind() == SchematicBuildPlan.PreviewKind.PLACE,
+                "The client ghost must identify safe placements.");
         helper.assertTrue(world.stateReads == 7, "Planning may read the destination but must not write it.");
         helper.succeed();
     }
@@ -118,9 +121,13 @@ public final class SchematicBuildPlannerGameTests {
         helper.assertTrue(!blocked.preflightPassed(), "Non-air destinations must conflict by default.");
         helper.assertTrue(blocked.conflictingBlocks().get("minecraft:dirt") == 1,
                 "The default conflict must identify the block that would remain untouched.");
+        helper.assertTrue(blocked.previewBlocks().getFirst().kind() == SchematicBuildPlan.PreviewKind.CONFLICT,
+                "Conflicting ghost blocks must be distinguishable for red rendering.");
         helper.assertTrue(replacement.preflightPassed(), "Explicit replacement may pass preflight.");
         helper.assertTrue(replacement.replacedBlocks().get("minecraft:dirt") == 1,
                 "The replacement preview must count the block that will be destroyed.");
+        helper.assertTrue(replacement.previewBlocks().getFirst().kind() == SchematicBuildPlan.PreviewKind.REPLACE,
+                "Blocks that will be destroyed must be distinguishable for red rendering.");
         helper.assertTrue(replacement.replacementDetails().getFirst().contains("Will destroy minecraft:dirt"),
                 "The replacement preview must name the destroyed block.");
         helper.assertTrue(replacement.changes().size() == 1, "The replacement must be retained for later phases.");
@@ -137,6 +144,9 @@ public final class SchematicBuildPlannerGameTests {
         );
         helper.assertTrue(blockEntityTarget.needsAttentionCount() == 1,
                 "A destination block entity must be refused even with replacement enabled.");
+        helper.assertTrue(blockEntityTarget.previewBlocks().getFirst().kind()
+                        == SchematicBuildPlan.PreviewKind.NEEDS_ATTENTION,
+                "Destination block entities must be distinguishable in the ghost.");
         helper.assertTrue(liquidTarget.needsAttentionCount() == 1,
                 "A destination liquid must be refused even with replacement enabled.");
         helper.succeed();
