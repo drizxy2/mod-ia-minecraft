@@ -71,7 +71,10 @@ físico remoto. O código de rede só lê snapshots seguros e não modifica o mu
 diretamente. O único fluxo de escrita atual é a quebra direta de um bloco:
 a solicitação externa é enfileirada para o servidor lógico, validada novamente
 pelo mod e executada via modo de jogo do jogador. O mod não autentica a
-confirmação na conversa e não permite colocar blocos ou definir estados.
+confirmação na conversa. O único fluxo permitido que usa `setBlock` é a
+aplicação server-side de um plano de schematic aprovado por operador dentro do
+jogo, com `allowSchematicBuild` habilitado e as validações e proteções desse
+fluxo; `setBlock` não pode ser usado fora dele.
 
 Para conteúdo de outros mods, a fonte de verdade é o registro e o
 `RecipeManager` do servidor ativo, consultados por ferramentas paginadas e
