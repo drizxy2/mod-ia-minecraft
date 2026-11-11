@@ -23,6 +23,13 @@ neoForge {
             server()
             programArgument '--nogui'
         }
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = project.file('run/gameTestServer')
+            programArgument '--nogui'
+            programArgument '--port'
+            programArgument '0'
+        }
     }
 
     mods {
