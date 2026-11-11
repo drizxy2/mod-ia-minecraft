@@ -219,3 +219,88 @@ Attention entries=2 block_entities_without_position=0 entities=0
 O fluxo consultou a página 1 de 1 da fixture desconhecida e materiais da
 fixture Sponge v3. Todos os comandos realizados são somente leitura e não
 colocaram blocos.
+
+### Revalidação do catálogo para o Milestone 1 em 2026-11-11
+
+Servidor filho do processo de validação, usando Java 21.0.12.1 e NeoForge
+21.1.215, com stdin/stdout/stderr redirecionados. `enable-rcon=false`.
+SHA-256 do JAR de build e do JAR instalado em `mods`:
+`E179B6CB09665AD296A2C6385110A559AD8E71B45A815E89FD2AFD56B3FC1452`.
+
+Os comandos foram enviados em sequência para não exceder a fila limitada do
+catálogo. Abaixo, saída literal do console (incluindo os prefixos do log):
+
+```text
+--- /minecraftaibridge schem list ---
+[12:42:28] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:42:28] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-fixture.schem format=sponge_schematic_v2 size_bytes=285 sha256=3bd9df471d21a7b903a380640cdd8820cce0914b997e788b1b624875745e6781 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[12:42:28] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-unknown.schem format=sponge_schematic_v2 size_bytes=179 sha256=eadf6e12735f7c0d9dc17cf4e5e857565d45b830c885c5503e9ef5b6d7bd4e96 dimensions=1x1x1 blocks=1 non_air=1 types=1 status=ready
+[12:42:28] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-v3.schem format=sponge_schematic_v3 size_bytes=287 sha256=89e09a474d6da382c76d0b5500dc105b70134d49809546c67ebf402542342fa2 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[12:42:28] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic files: 3
+--- /minecraftaibridge schem search Runtime Test Fixture ---
+[12:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-fixture.schem format=sponge_schematic_v2 size_bytes=285 sha256=3bd9df471d21a7b903a380640cdd8820cce0914b997e788b1b624875745e6781 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[12:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-v3.schem format=sponge_schematic_v3 size_bytes=287 sha256=89e09a474d6da382c76d0b5500dc105b70134d49809546c67ebf402542342fa2 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[12:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic files: 2
+--- /minecraftaibridge schem search missingmod ---
+[12:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-unknown.schem format=sponge_schematic_v2 size_bytes=179 sha256=eadf6e12735f7c0d9dc17cf4e5e857565d45b830c885c5503e9ef5b6d7bd4e96 dimensions=1x1x1 blocks=1 non_air=1 types=1 status=ready
+[12:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic files: 1
+--- /minecraftaibridge schem info schematic-catalog-fixture.schem ---
+[12:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-fixture.schem format=sponge_schematic_v2 size_bytes=285 sha256=3bd9df471d21a7b903a380640cdd8820cce0914b997e788b1b624875745e6781 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[12:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic files: 1
+--- /minecraftaibridge schem info schematic-catalog-v3.schem ---
+[12:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-v3.schem format=sponge_schematic_v3 size_bytes=287 sha256=89e09a474d6da382c76d0b5500dc105b70134d49809546c67ebf402542342fa2 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[12:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic files: 1
+--- /minecraftaibridge schem info schematic-catalog-unknown.schem ---
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-unknown.schem format=sponge_schematic_v2 size_bytes=179 sha256=eadf6e12735f7c0d9dc17cf4e5e857565d45b830c885c5503e9ef5b6d7bd4e96 dimensions=1x1x1 blocks=1 non_air=1 types=1 status=ready
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic files: 1
+--- /minecraftaibridge schem materials schematic-catalog-fixture.schem ---
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Materials for schematic-catalog-fixture.schem (inventory subtraction unavailable: console source):
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Item minecraft:chest required=1 in_inventory=unavailable missing=unavailable blocks=minecraft:chest[facing=north,type=single,waterlogged=false] x1
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Item minecraft:stone required=1 in_inventory=unavailable missing=unavailable blocks=minecraft:stone x1
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:water[level=0] at 0,0,1 (liquid, no_placement_item).
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:chest[facing=north,type=single,waterlogged=false] at 1,0,1 (block_entity).
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Attention entries=2 block_entities_without_position=0 entities=0
+--- /minecraftaibridge schem materials schematic-catalog-v3.schem ---
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Materials for schematic-catalog-v3.schem (inventory subtraction unavailable: console source):
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Item minecraft:chest required=1 in_inventory=unavailable missing=unavailable blocks=minecraft:chest[facing=north,type=single,waterlogged=false] x1
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Item minecraft:stone required=1 in_inventory=unavailable missing=unavailable blocks=minecraft:stone x1
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:water[level=0] at 0,0,1 (liquid, no_placement_item).
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:chest[facing=north,type=single,waterlogged=false] at 1,0,1 (block_entity).
+[12:42:30] [Server thread/INFO] [minecraft/MinecraftServer]: Attention entries=2 block_entities_without_position=0 entities=0
+--- /minecraftaibridge schem materials schematic-catalog-unknown.schem ---
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: materials refused because the server registry is missing 1 block type(s). No materials were calculated. Unknown block page 1 of 1:
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: unknown block missingmod:not_real_block x1.
+--- /minecraftaibridge schem materials page 0 schematic-catalog-fixture.schem ---
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Materials for schematic-catalog-fixture.schem (inventory subtraction unavailable: console source):
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Item minecraft:chest required=1 in_inventory=unavailable missing=unavailable blocks=minecraft:chest[facing=north,type=single,waterlogged=false] x1
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Item minecraft:stone required=1 in_inventory=unavailable missing=unavailable blocks=minecraft:stone x1
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:water[level=0] at 0,0,1 (liquid, no_placement_item).
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:chest[facing=north,type=single,waterlogged=false] at 1,0,1 (block_entity).
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Attention entries=2 block_entities_without_position=0 entities=0
+--- /minecraftaibridge schem materials page 0 schematic-catalog-v3.schem ---
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Materials for schematic-catalog-v3.schem (inventory subtraction unavailable: console source):
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Item minecraft:chest required=1 in_inventory=unavailable missing=unavailable blocks=minecraft:chest[facing=north,type=single,waterlogged=false] x1
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Item minecraft:stone required=1 in_inventory=unavailable missing=unavailable blocks=minecraft:stone x1
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:water[level=0] at 0,0,1 (liquid, no_placement_item).
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:chest[facing=north,type=single,waterlogged=false] at 1,0,1 (block_entity).
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Attention entries=2 block_entities_without_position=0 entities=0
+--- /minecraftaibridge schem materials page 0 schematic-catalog-unknown.schem ---
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: materials refused because the server registry is missing 1 block type(s). No materials were calculated. Unknown block page 1 of 1:
+[12:42:31] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: unknown block missingmod:not_real_block x1.
+```
+
+Três GameTests passaram em `.\gradlew.bat runGameTestServer`:
+`rotatesAndMirrorsFacing`, `rotatesPillarAxisAndKeepsItUnderMirror` e
+`preservesStairHalfUnderRotationAndMirror`. Nenhum bloco do mundo dedicado foi
+alterado.
