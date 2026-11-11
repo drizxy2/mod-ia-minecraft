@@ -14,10 +14,17 @@ import {
   inspectSchematic,
   SchematicInspectionError,
 } from "./schematics/schematic-reader.js";
+import {
+  downloadSchematic,
+  SchematicDownloadError,
+  schematicDownloadSettingsFromEnvironment,
+  type SchematicDownloadSettings,
+} from "./schematics/schematic-download.js";
 
 export function createMcpServer(
   bridgeState: BridgeState,
   configuredSchematicDirectory = process.env.MINECRAFT_SCHEMATICS_DIR,
+  schematicDownloadSettings: SchematicDownloadSettings = schematicDownloadSettingsFromEnvironment(),
 ): McpServer {
   const server = new McpServer({
     name: "minecraft-ai-bridge",
@@ -520,6 +527,145 @@ export function createMcpServer(
         }
         return {
           content: [{ type: "text", text: "Schematic preview failed: internal_error" }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "download_schematic",
+    {
+      title: "Download a schematic",
+      description:
+        "Downloads one .schem, .litematic, or .nbt file to the local schematics/downloads directory. Disabled by default and restricted to exact HTTPS domains configured by the operator. The file is size-bounded, validated with the local NBT decompression/depth limits, and never overwrites an existing file. Before writing, asks the user to confirm the final URL, domain, byte size, SHA-256, and license note. Downloading never creates a build plan or changes the Minecraft world.",
+      inputSchema: {
+        url: z.string().min(1).max(2048).url(),
+      },
+      outputSchema: {
+        downloaded: z.boolean(),
+        error: z.enum([
+          "download_disabled",
+          "download_not_configured",
+          "invalid_url",
+          "insecure_url",
+          "domain_not_allowed",
+          "redirect_not_allowed",
+          "too_many_redirects",
+          "http_error",
+          "file_too_large",
+          "unsupported_extension",
+          "invalid_file_name",
+          "invalid_schematic",
+          "limits_exceeded",
+          "schematics_directory_unavailable",
+          "unsafe_download_directory",
+          "file_already_exists",
+          "confirmation_declined",
+          "confirmation_unavailable",
+        ]).nullable(),
+        url: z.string().url().nullable(),
+        domain: z.string().min(1).nullable(),
+        finalUrl: z.string().url().nullable(),
+        finalDomain: z.string().min(1).nullable(),
+        fileName: z.string().min(1).nullable(),
+        sizeBytes: z.number().int().nonnegative().nullable(),
+        sha256: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+        sidecarFileName: z.string().min(1).nullable(),
+        licenseNote: z.string().max(500).nullable(),
+      },
+    },
+    async ({ url }) => {
+      try {
+        const result = await downloadSchematic(
+          configuredSchematicDirectory ?? bridgeState.schematicsDirectory,
+          url,
+          schematicDownloadSettings,
+          async (preview) => {
+            if (!server.server.getClientCapabilities()?.elicitation?.form) {
+              throw new SchematicDownloadError("confirmation_unavailable");
+            }
+            const response = await server.server.elicitInput({
+              mode: "form",
+              message: [
+                "Confirme explicitamente a gravação local deste schematic.",
+                `URL solicitada: ${preview.url}`,
+                `Domínio solicitado: ${preview.domain}`,
+                `URL final: ${preview.finalUrl}`,
+                `Domínio final: ${preview.finalDomain}`,
+                `Tamanho: ${preview.sizeBytes} bytes`,
+                `SHA-256: ${preview.sha256}`,
+                `Arquivo: ${preview.fileName}`,
+                "O conteúdo foi baixado e validado em arquivo temporário, já removido; nenhum arquivo foi salvo em schematics/downloads. Segredos na query da URL e fragmentos são ocultados.",
+              ].join("\n"),
+              requestedSchema: {
+                type: "object",
+                properties: {
+                  confirm: {
+                    type: "boolean",
+                    title: "Confirmar gravação",
+                    description: "Gravar o arquivo e o sidecar na pasta schematics/downloads?",
+                    default: false,
+                  },
+                  licenseNote: {
+                    type: "string",
+                    title: "Nota de licença",
+                    description: "Informe a licença verificada ou que ela não foi verificada.",
+                    minLength: 1,
+                    maxLength: 500,
+                  },
+                },
+                required: ["confirm", "licenseNote"],
+              },
+            });
+            if (
+              response.action !== "accept" ||
+              response.content?.confirm !== true ||
+              typeof response.content.licenseNote !== "string"
+            ) {
+              return { accepted: false };
+            }
+            return { accepted: true, licenseNote: response.content.licenseNote };
+          },
+        );
+        const output = {
+          downloaded: true,
+          error: null,
+          url: result.url,
+          domain: result.domain,
+          finalUrl: result.finalUrl,
+          finalDomain: result.finalDomain,
+          fileName: result.fileName,
+          sizeBytes: result.sizeBytes,
+          sha256: result.sha256,
+          sidecarFileName: result.sidecarFileName,
+          licenseNote: result.licenseNote,
+        };
+        return {
+          content: [{
+            type: "text",
+            text: `Download salvo: ${result.url} -> ${result.finalUrl} | domínio ${result.domain} -> ${result.finalDomain} | ${result.sizeBytes} bytes | SHA-256 ${result.sha256} | ${result.fileName}`,
+          }],
+          structuredContent: output,
+        };
+      } catch (error) {
+        if (!(error instanceof SchematicDownloadError)) throw error;
+        const output = {
+          downloaded: false,
+          error: error.code,
+          url: null,
+          domain: null,
+          finalUrl: null,
+          finalDomain: null,
+          fileName: null,
+          sizeBytes: null,
+          sha256: null,
+          sidecarFileName: null,
+          licenseNote: null,
+        };
+        return {
+          content: [{ type: "text", text: `Schematic download unavailable: ${error.code}` }],
+          structuredContent: output,
           isError: true,
         };
       }

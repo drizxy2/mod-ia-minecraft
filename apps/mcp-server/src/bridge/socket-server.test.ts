@@ -78,6 +78,7 @@ test("requires bridge authentication and exposes confirmed block breaking and li
         "get_recipe_snapshot",
         "get_quest_snapshot",
         "inspect_schematic",
+        "download_schematic",
         "list_schematics",
         "search_schematics",
         "get_schematic_info",
