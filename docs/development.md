@@ -7,6 +7,7 @@ npm install
 npm test
 npm run build
 npm run smoke:mcp
+.\gradlew.bat test
 .\gradlew.bat build
 .\gradlew.bat runServer
 .\gradlew.bat runClient
@@ -31,8 +32,23 @@ Ao iniciar o mod no cliente físico, ele cria `<diretório da instância>/schema
 se necessário. No mundo integrado, o caminho é descoberto pelo MCP no handshake
 autenticado, sem variável adicional; `MINECRAFT_SCHEMATICS_DIR` permanece como
 override. A ferramenta recebe somente o nome do arquivo. Servidor dedicado não
-anuncia a pasta do cliente. Testes do parser usam arquivos temporários e nunca
-iniciam nem modificam mundos Minecraft.
+anuncia a pasta do cliente. Testes do parser TypeScript usam arquivos
+temporários e nunca iniciam nem modificam mundos Minecraft.
+
+O catálogo Java autoritativo inicial lê Sponge `.schem` v2/v3 da pasta
+`<diretório do servidor>/schematics`. `/minecraftaibridge schem list`,
+`search <termo>`, `info <arquivo>` e `materials <arquivo>` são comandos de
+operador somente leitura. A validação de materiais usa os registros do servidor
+ativo; IDs de blocos ausentes recusam o relatório inteiro e são listados
+(em páginas de até 100 tipos via `materials page <página> <arquivo>`).
+A busca exige que cada palavra do termo corresponda a algum nome ou metadado
+indexado, sem diferenciar maiúsculas de minúsculas. Use aspas para nomes de
+arquivo com espaços nos comandos `info` e `materials`.
+Líquidos, block entities, blocos sem item de colocação e estados inválidos
+aparecem como “Needs attention”. A subtração do inventário é apenas
+informativa. `.schematic`, `.litematic` e
+`.nbt` continuam disponíveis somente na prévia TypeScript e são marcados como
+não suportados pelo catálogo Java.
 
 `runServer` usa um diretório de execução de desenvolvimento e pode exigir
 aceitação da EULA. Não automatize aceite para uma instalação de produção.
@@ -58,6 +74,13 @@ aceitação da EULA. Não automatize aceite para uma instalação de produção.
   não é necessário iniciar um servidor para a prévia somente leitura. IDs do
   formato legado `.schematic` são apresentados como `legacy_block_id:N`, sem
   conversão ou validação contra o registro da versão atual.
+- Para testar o catálogo Java em runtime, use somente um fixture sintético em
+  `test-environment/neoforge-1.21.1-21.1.215/schematics`; não copie schematics
+  pessoais. Com o JAR atualizado e o servidor limpo iniciado, execute no
+  console `/minecraftaibridge schem list`, `info <arquivo>` e
+  `materials <arquivo>`; use `materials page <página> <arquivo>` para avançar
+  entre blocos desconhecidos. Registre a saída literal e o SHA-256 do JAR instalado.
+  Não substitua o JAR enquanto o servidor estiver ativo.
 - A consulta de quests é uma integração opcional com FTB Quests. Valide-a em
   uma cópia isolada do pack/servidor, nunca iniciando ou alterando o mundo ATM10
   do usuário. O build da integração não comprova compatibilidade em runtime.

@@ -296,6 +296,29 @@ confiáveis; IDs numéricos de `.schematic` legado são apresentados como
 `legacy_block_id:N`, sem mapeamento para a versão atual. Não executar comandos
 nem carregar plugins/código da schematic.
 
+Separadamente, o mod Java agora contém o leitor autoritativo inicial
+`SchematicCatalog` para Sponge `.schem` v2/v3. Os comandos de operador
+`/minecraftaibridge schem list`, `search <termo>`, `info <arquivo>` e
+`materials <arquivo>` listam/buscam arquivos da pasta `schematics`, calculam
+manifesto por arquivo (formato, tamanho, SHA-256, dimensões e contagens) e
+validam materiais contra os registros ativos do servidor. O relatório recusa
+todos os materiais se algum bloco não existir no servidor, lista os tipos
+desconhecidos em páginas de até 100 tipos e marca líquidos, block entities,
+estados inválidos e blocos sem item como
+“Needs attention”. A subtração do inventário do jogador é apenas informativa.
+A busca exige que cada palavra corresponda a algum nome ou metadado indexado,
+sem diferenciar maiúsculas de minúsculas. Nomes de arquivo com espaços devem
+ser colocados entre aspas em `info` e `materials`.
+Transformações de coordenadas são puras e independentes do Minecraft; a
+transformação de estados usa a API de `BlockState`, mas nenhuma transformação
+aplica blocos. `.schematic`, `.litematic` e `.nbt` continuam apenas no leitor de
+prévia TypeScript e aparecem como não suportados no catálogo Java.
+
+O parser Java limita arquivos a 16 MiB, NBT descomprimido a 64 MiB, volume a
+1.000.000 blocos, paleta a 65.536 entradas, profundidade NBT a 64 e nós NBT a
+1.000.000. Caminhos fora da pasta e links simbólicos de arquivos são recusados.
+Os testes Java usam fixtures sintéticas Sponge v2/v3 e não escrevem em mundos.
+
 Ao iniciar o mod no cliente físico, ele cria
 `<diretório da instância>/schematics` se a pasta não existir. O servidor MCP
 continua lendo arquivos localmente; no mundo integrado, o mod anuncia esse
@@ -327,8 +350,9 @@ Sequência sugerida:
    execução em lotes na thread do servidor, cancelamento e resultado verificado.
 7. Só então usar a progressão até a ATM Star como cenário de integração e medir
    quais etapas são realmente concluídas no ATM10 e versão testados.
-8. A prévia local somente leitura de schematics está implementada; download e
-   aplicação no mundo permanecem fora do escopo atual.
+8. A prévia local TypeScript e o catálogo Java somente leitura de Sponge
+   `.schem` v2/v3 estão implementados; download, HUD e aplicação no mundo
+   permanecem fora do escopo atual.
 
 Esse plano não presume compatibilidade universal nem sucesso da progressão:
 receitas, quests, integrações e comportamento podem mudar entre versões e
@@ -470,6 +494,23 @@ retornam erro, nunca valores simulados.
   Nenhum servidor Minecraft foi iniciado para esta validação.
 - `.\gradlew.bat build --no-daemon`: compilação NeoForge passou; JAR verificado
   contém classes do mod e `META-INF/neoforge.mods.toml`.
+- Catálogo Java de schematics (2026-11-11): `npm test` passou (22 testes),
+  `npm run build`, `npm run smoke:mcp`, `.\gradlew.bat test --no-daemon` e
+  `.\gradlew.bat build --no-daemon` passaram. Dos 8 testes Java, 7 passaram,
+  1 foi ignorado e 0 falharam. Cobertura: fixtures sintéticas Sponge v2/v3,
+  bloco desconhecido e traversal. O teste de diretório simbólico foi ignorado
+  porque o ambiente não permite criar links simbólicos.
+  SHA-256 do JAR construído:
+  `27208CF61F0B85F8881C6F28A4F9DA253F3DC487B7600F62FD3FE12C6AC33B11`.
+  O script atualizou o JAR no servidor isolado e verificou a igualdade do
+  SHA-256 com o build; o servidor reiniciou, carregou o mod e registrou `Done`.
+  Os comandos do catálogo ainda não foram executados: o RCON está desativado e
+  a entrada customizada do cliente Minecraft recusou a digitação automatizada
+  (`no_viable_candidate`). Uma checagem PowerShell de prontidão também terminou
+  duas vezes com exit code 1 e sem saída; a causa não foi identificada. O
+  servidor foi deixado ativo. Dois fixtures sintéticos foram criados somente em
+  `test-environment`; nenhum schematic pessoal foi copiado e ATM10 não foi
+  iniciado ou alterado.
 - Fluxo anterior de proposta/aprovação: validação MCP e build passaram antes
   da substituição pelo protocolo v2. Nenhum desses resultados deve ser usado
   como evidência para a ferramenta atual `break_block`.
@@ -657,7 +698,7 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 4 | Inspeção somente leitura de um bloco por dimensão e coordenada | **Concluída; respostas MCP, chunk carregado e `chunk_not_loaded` validados no servidor limpo** |
 | 5 | Inspeção de regiões pequenas com limites rígidos | **Concluída; caixa 5×3×5 e até 75 posições validadas no servidor limpo** |
 | 6 | Descoberta paginada do conteúdo registrado: mods, itens, blocos, tags e receitas | **Concluída; `get_registry_snapshot` validada via MCP no servidor limpo com o JAR então validado** |
-| 7 | Prévia local de schematics como dados não confiáveis, com limites rígidos | Prévia read-only validada offline; criação da pasta pelo mod no cliente implementada e compilada, runtime client pendente; sem download ou aplicação no mundo |
+| 7 | Prévia local e catálogo somente leitura de schematics como dados não confiáveis | Prévia TypeScript validada offline; catálogo Java suporta Sponge `.schem` v2/v3, transformações e materiais; comandos in-game pendentes por falha de entrada automatizada; sem download ou aplicação no mundo |
 | 8 | Definir autorização, confirmação, limites e recuperação antes de qualquer escrita | Confirmação explícita no chat para plano delimitado; servidor não consegue comprová-la |
 | 9 | Ações restritas, tipadas, verificadas e executadas no servidor | `break_block` direto de um bloco por chamada; validação no servidor limpo pendente |
 | 10 | Planejar separadamente agente cliente e NPC, inclusive requisitos de servidor | Planejada |

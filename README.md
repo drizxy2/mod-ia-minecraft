@@ -6,6 +6,10 @@ servidor Minecraft com o mod NeoForge. As ferramentas de consulta são
 `get_player_inventory`, `get_block_state`, `get_player_region` e
 `get_registry_snapshot`, além das consultas `get_quest_snapshot` e
 `get_recipe_snapshot`. `inspect_schematic` faz prévia local de schematics.
+No servidor, o catálogo Java oferece `/minecraftaibridge schem list`,
+`search`, `info` e `materials`, todos somente leitura; o leitor autoritativo
+inicial suporta Sponge `.schem` v2/v3. A prévia TypeScript continua separada e
+mantém os demais formatos.
 `break_block` quebra um bloco por chamada usando a ação normal do jogador,
 incluindo drops e comportamento de blocos multibloco como camas. Antes da
 chamada, a IA deve apresentar alvo e efeito e aguardar confirmação explícita do

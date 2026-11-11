@@ -18,6 +18,14 @@
   formatos `.litematic`, `.schematic`, `.schem` e `.nbt` com limites rígidos e
   retorna dimensões e contagens paginadas. Descarta campos NBT de entidades/
   blocos sem incluí-los na resposta, não baixa arquivos e não altera o mundo.
+- O `SchematicCatalog` Java é o leitor autoritativo inicial para Sponge
+  `.schem` v2/v3. Os comandos de operador `schem list`, `search`, `info` e
+  `materials` leem arquivos de `<diretório do servidor>/schematics`, calculam
+  manifesto/SHA-256, validam blocos contra os registros ativos e apenas
+  estimam materiais após subtrair o inventário como informação. Coordenadas e
+  estados têm transformações separadas; nenhuma dessas operações aplica a
+  schematic nem escreve no mundo. Outros formatos são catalogados como não
+  suportados pelo leitor Java, sem dimensões ou contagens.
 - No início do mod no cliente físico, a pasta `<diretório da instância>/schematics`
   é criada caso ainda não exista. No servidor integrado, o caminho dessa pasta
   é anunciado no handshake local autenticado e o MCP o usa para
