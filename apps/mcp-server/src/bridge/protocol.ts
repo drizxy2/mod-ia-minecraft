@@ -283,6 +283,7 @@ export const blockBreakResponseSchema = z
     blockIdAfter: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/).nullable(),
     error: z.enum([
       "server_unavailable",
+      "writes_disabled",
       "invalid_dimension",
       "dimension_not_found",
       "player_not_found",

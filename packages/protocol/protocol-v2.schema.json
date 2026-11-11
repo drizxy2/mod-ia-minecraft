@@ -148,7 +148,7 @@
           ]
         },
         "error": {
-          "enum": ["server_unavailable", "invalid_dimension", "dimension_not_found", "player_not_found", "player_dimension_mismatch", "coordinates_out_of_range", "out_of_build_height", "chunk_not_loaded", "invalid_block", "state_changed", "out_of_reach", "break_denied", "no_change", null]
+          "enum": ["server_unavailable", "writes_disabled", "invalid_dimension", "dimension_not_found", "player_not_found", "player_dimension_mismatch", "coordinates_out_of_range", "out_of_build_height", "chunk_not_loaded", "invalid_block", "state_changed", "out_of_reach", "break_denied", "no_change", null]
         },
         "observedAt": { "type": "string", "format": "date-time" }
       }

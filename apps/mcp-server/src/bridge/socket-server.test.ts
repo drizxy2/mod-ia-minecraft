@@ -62,6 +62,8 @@ test("requires bridge authentication and exposes confirmed block breaking and li
     assert.match(breakTool?.description ?? "", /explicitly confirmed in this chat/i);
     assert.match(breakTool?.description ?? "", /server cannot verify that chat confirmation occurred/i);
     assert.match(breakTool?.description ?? "", /normal server-side block-breaking behavior/i);
+    assert.match(breakTool?.description ?? "", /allowBreakBlock config defaults to false/i);
+    assert.match(breakTool?.description ?? "", /writes_disabled/i);
     assert.match(blockStateTool?.description ?? "", /inspect the exact target/i);
     assert.deepEqual(
       tools.tools.map((tool) => tool.name),

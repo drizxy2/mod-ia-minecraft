@@ -23,6 +23,11 @@ A IA deve mostrar o alvo e o efeito esperado e aguardar confirmação explícita
 do usuário no chat. O servidor não verifica essa confirmação; ele revalida o
 jogador, dimensão, alcance, chunk já carregado e bloco esperado antes de agir.
 Não há ferramenta para colocar blocos ou definir estados arbitrários.
+Por padrão, a configuração SERVER `allowBreakBlock` desativa a escrita; quando
+desligada, o mod rejeita a chamada com `writes_disabled`.
+
+O fluxo de lote de 8 blocos introduzido em `c98f597` foi removido por
+`0cca546`. O fluxo ativo é a quebra direta de um único bloco por chamada.
 
 A implementação atual já valida status do servidor, visão do mundo, estado do
 jogador, inventário, consulta pontual de bloco, inspeção local da região do
@@ -237,9 +242,10 @@ alterado.
 ## Estratégia de desenvolvimento e compatibilidade
 
 Foi criado um servidor dedicado NeoForge limpo e isolado, sem ATM10, para abrir
-rapidamente e testar o mod. Ele usa Minecraft 1.21.1 e NeoForge 21.1.215, com o
-JAR atual colocado na pasta `mods`. Isso reduz o tempo de iteração, mas não
-substitui testes em modpacks. Os arquivos do servidor ficam em
+rapidamente e testar o mod. Ele usa Minecraft 1.21.1 e NeoForge 21.1.215. O
+registro de validações anteriores menciona o JAR então validado na pasta
+`mods`; é histórico e não identifica o JAR atual. Isso reduz o tempo de
+iteração, mas não substitui testes em modpacks. Os arquivos do servidor ficam em
 `test-environment/neoforge-1.21.1-21.1.215` e são ignorados pelo Git.
 
 Depois das verificações rápidas, manter os testes automatizados de unidade e
@@ -340,7 +346,7 @@ configurações. Registrar resultados somente para combinações realmente testa
 VS Code / cliente MCP
     └── MCP stdio
         └── Node.js + TypeScript (MCP Server)
-            └── WebSocket autenticado, protocolo JSON v1
+            └── WebSocket autenticado, protocolo JSON v2
                 └── Mod NeoForge no Minecraft
                     └── Snapshot lido no servidor lógico
 ```
@@ -535,7 +541,7 @@ retornam erro, nunca valores simulados.
   seis ferramentas e a ausência de conexão com o mod.
 - Causa identificada no teste real (2026-11-05): o Gson padrão omitia campos
   com valor `null`; as respostas bem-sucedidas de jogador, inventário e bloco
-  não incluíam `error`, embora o protocolo v1 exija explicitamente `error: null`.
+  não incluíam `error`, embora o protocolo v2 exija explicitamente `error: null`.
   O mod agora serializa campos nulos para preservar o contrato. Build validado;
   para confirmar em jogo, instalar o novo JAR e reiniciar o servidor limpo
   normalmente. Não substituir o JAR enquanto o mundo estiver aberto.
@@ -650,14 +656,15 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 3 | Snapshot somente leitura dos slots ocupados do inventário do jogador | Concluída; `get_player_inventory` validado no servidor limpo |
 | 4 | Inspeção somente leitura de um bloco por dimensão e coordenada | **Concluída; respostas MCP, chunk carregado e `chunk_not_loaded` validados no servidor limpo** |
 | 5 | Inspeção de regiões pequenas com limites rígidos | **Concluída; caixa 5×3×5 e até 75 posições validadas no servidor limpo** |
-| 6 | Descoberta paginada do conteúdo registrado: mods, itens, blocos, tags e receitas | **Concluída; `get_registry_snapshot` validada via MCP no servidor limpo após instalar o JAR atualizado** |
+| 6 | Descoberta paginada do conteúdo registrado: mods, itens, blocos, tags e receitas | **Concluída; `get_registry_snapshot` validada via MCP no servidor limpo com o JAR então validado** |
 | 7 | Prévia local de schematics como dados não confiáveis, com limites rígidos | Prévia read-only validada offline; criação da pasta pelo mod no cliente implementada e compilada, runtime client pendente; sem download ou aplicação no mundo |
 | 8 | Definir autorização, confirmação, limites e recuperação antes de qualquer escrita | Confirmação explícita no chat para plano delimitado; servidor não consegue comprová-la |
 | 9 | Ações restritas, tipadas, verificadas e executadas no servidor | `break_block` direto de um bloco por chamada; validação no servidor limpo pendente |
 | 10 | Planejar separadamente agente cliente e NPC, inclusive requisitos de servidor | Planejada |
-| 11 | Validar coexistência com ATM10 e outros conjuntos representativos | Fase final; pendente |
-| 12 | Implementar UI quando disponivel em onde ela esta sendo executada, por exemplo, pelo VS code usando a janela agents, a consulta retorna um menu interativo com opções de ações e informações do mundo, se usado o claude, verificar a disponibilidade de uma UI interativa dentro do claude, se não houver, retornar uma resposta textual com as opções de ações e informações do mundo se nao houver, retornar uma pergunta de esclarecimento se prefere que abra uma janela no navegador 
-| 13 | Consultar progresso de quests FTB sem escrita e receitas efetivas do servidor | Contratos e implementações read-only concluídos; validação runtime ATM10 pendente |
+| 11 | Consultar progresso de quests FTB sem escrita e receitas efetivas do servidor | Contratos e implementações read-only concluídos; validação runtime ATM10 pendente |
+| 12 | UI no cliente MCP (ex.: VS Code/Claude); sem suporte, oferecer ações/informações em texto e perguntar se abre o navegador | Planejada |
+| 13 | Validar coexistência com ATM10 e outros conjuntos representativos | Fase final; pendente |
+| 14 | Milestone 1: construção por schematic | Próxima etapa; ainda não implementada |
 
 
 ### Etapa 4 concluída: inspeção de um bloco
@@ -699,3 +706,17 @@ sem truncamento. As posições observadas estavam em chunks carregados. A
 implementação usa `getChunkNow`, portanto não solicita carregamento de chunks;
 os estados de chunk ausente e truncamento também têm cobertura de schema/teste
 automatizado. O servidor limpo foi deixado ativo para continuação dos testes.
+
+### Etapa 0: configuração de escrita desativada por padrão
+
+A configuração SERVER `allowBreakBlock` tem padrão `false`; o mod a verifica
+ao receber `block_break_request` e novamente na thread do servidor antes de
+executar a quebra. Quando desativada, responde com `writes_disabled`.
+`npm test` passou (22 testes), `npm run build` passou e
+`.\gradlew.bat build --no-daemon` passou. O JSON Schema v2 foi validado e
+inclui `writes_disabled`. SHA-256 do JAR gerado
+(`build/libs/minecraftaibridge-0.1.0.jar`):
+`14A4BB04C37E760716C65A7BF9808A58E0547756AFD2550B0975977EF18E7914`.
+
+Não houve teste em runtime, inicialização de servidor ou instalação do JAR;
+ATM10 e seus arquivos não foram iniciados ou alterados.

@@ -153,6 +153,16 @@ test("validates direct, exact-target block break requests and responses", () => 
     }).success,
     true,
   );
+  assert.equal(
+    blockBreakResponseSchema.safeParse({
+      ...response,
+      state: "rejected",
+      blockIdBefore: null,
+      blockIdAfter: null,
+      error: "writes_disabled",
+    }).success,
+    true,
+  );
 });
 
 test("rejects response messages with unrecognized protocol properties", () => {
