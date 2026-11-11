@@ -2,7 +2,9 @@ package com.minecraftaibridge;
 
 import com.minecraftaibridge.bridge.MinecraftBridgeClient;
 import net.minecraft.server.MinecraftServer;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -21,7 +23,8 @@ public final class MinecraftAIBridge {
 
     private MinecraftBridgeClient bridgeClient;
 
-    public MinecraftAIBridge(IEventBus modEventBus) {
+    public MinecraftAIBridge(IEventBus modEventBus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.SERVER, BridgeConfig.SPEC);
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
         NeoForge.EVENT_BUS.addListener(this::onServerStopping);

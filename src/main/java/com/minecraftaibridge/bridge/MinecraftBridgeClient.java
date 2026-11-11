@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.minecraftaibridge.BridgeConfig;
 import com.minecraftaibridge.MinecraftAIBridge;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -578,6 +579,10 @@ public final class MinecraftBridgeClient implements AutoCloseable {
             sendBlockBreakResponse(socket, request, dimension, x, y, z, null, null, "rejected", "invalid_block");
             return;
         }
+        if (!BridgeConfig.ALLOW_BREAK_BLOCK.get()) {
+            sendBlockBreakResponse(socket, request, dimension, x, y, z, null, null, "rejected", "writes_disabled");
+            return;
+        }
 
         MinecraftServer activeServer = server;
         if (activeServer == null || closed.get()) {
@@ -605,6 +610,10 @@ public final class MinecraftBridgeClient implements AutoCloseable {
             String expectedBlockId
     ) {
         String dimension = dimensionLocation.toString();
+        if (!BridgeConfig.ALLOW_BREAK_BLOCK.get()) {
+            sendBlockBreakResponse(socket, request, dimension, x, y, z, null, null, "rejected", "writes_disabled");
+            return;
+        }
         if (closed.get() || server != activeServer) {
             sendBlockBreakResponse(socket, request, dimension, x, y, z, null, null, "rejected", "server_unavailable");
             return;
