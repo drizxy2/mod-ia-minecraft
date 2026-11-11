@@ -110,11 +110,12 @@ posição e que nenhuma posição em chunk não carregado provocou carregamento.
 
 ## Catálogo Java de schematics
 
-Use um fixture sintético criado para testes em
-`test-environment/neoforge-1.21.1-21.1.215/schematics`; não copie arquivos da
-pasta pessoal de schematics. Depois de confirmar que o servidor está parado,
-atualize o JAR pelo script documentado, inicie o servidor limpo e execute no
-console:
+Use por padrão um fixture sintético criado para testes em
+`test-environment/neoforge-1.21.1-21.1.215/schematics`. Só copie um arquivo da
+pasta pessoal de schematics quando o usuário pedir explicitamente; não altere
+o original, não sobrescreva um destino existente e confira os hashes antes e
+depois. Depois de confirmar que o servidor está parado, atualize o JAR pelo
+script documentado, inicie o servidor limpo e execute no console:
 
 ```text
 /minecraftaibridge schem list
@@ -453,3 +454,20 @@ Smoke MCP sem mod conectado (saída literal):
 Minecraft bridge WebSocket listening on 127.0.0.1:61678
 PASS: stdio MCP lists its tools and reports the absent mod without fake data.
 ```
+
+### Schematic pessoal explicitamente autorizada — 2026-11-11
+
+Foi copiado `JapaneseTreeNP60.schem` de
+`%APPDATA%\.minecraft\schematics` para o servidor de teste. A leitura NBT e
+`schem info` confirmaram Sponge v2, 80×60×38 (182400 blocos), 10936 não-ar e
+16 tipos. O arquivo tinha 11037 bytes e SHA-256
+`5396a308385c122671602c5283a78a25684830eebd605ea2c5d5bc1ac6e024ea`; o mesmo
+hash foi confirmado na cópia, e o original permaneceu inalterado.
+
+Com o JAR `859E0A716186DBDE2512E684165CBB211465F4BBCFB21CDBF12592D94CB72681`,
+RCON desativado e servidor restrito a loopback, foram executados `schem info`,
+`schem materials` e `build plan` na origem `0,64,0`. Materiais reportou
+inventário indisponível (console) e 26 entradas Needs attention para
+block entities de campfire. O plano foi recusado porque o volume excede o
+limite de 4096; nenhuma proposta ou escrita ocorreu, e nenhum chunk foi
+forçado. Servidor filho encerrado normalmente (exit code 0).
