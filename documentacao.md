@@ -18,6 +18,10 @@ consultas `get_quest_snapshot` (FTB Quests opcional) e `get_recipe_snapshot`
 `inspect_schematic` lê arquivos locais de um diretório configurado e retorna
 uma prévia limitada sem acessar ou alterar o mundo. Não há integração direta
 com modelo/provedor; MCP é a interface dos clientes.
+`download_schematic` baixa schematics somente pelo processo MCP, com ativação
+desligada e lista local de domínios vazia por padrão, confirmação MCP explícita
+antes da gravação, validação limitada e sidecar de proveniência/licença. Não
+inicia proposta nem construção.
 `propose_schematic_build` só solicita uma proposta pendente, sem escrever
 blocos; `get_schematic_build_status` é somente leitura.
 
@@ -346,8 +350,10 @@ caminho pela ponte local autenticada e o MCP o usa sem configuração manual.
 `MINECRAFT_SCHEMATICS_DIR` continua como override. Um servidor dedicado não
 anuncia nem cria a pasta do cliente.
 
-Download externo e execução sem jogador continuam não implementados. O roteiro
-manual de inspeção visual do HUD está em `docs/milestone-1-manual-test.md`.
+O download local MCP não implementa busca nem raspagem de sites. Veja
+`docs/development.md` para configuração, elicitação, limites e o resultado da
+leitura de termos/API de sites de schematics. O roteiro manual de inspeção
+visual do HUD está em `docs/milestone-1-manual-test.md`.
 
 Sequência sugerida:
 
@@ -368,8 +374,8 @@ Sequência sugerida:
 7. Só então usar a progressão até a ATM Star como cenário de integração e medir
    quais etapas são realmente concluídas no ATM10 e versão testados.
 8. A prévia local TypeScript, o catálogo Java Sponge `.schem` v2/v3, a execução
-   server-side com aprovação, o HUD cliente e as seis ferramentas MCP de
-   schematic estão implementados; download externo segue pendente.
+   server-side com aprovação, o HUD cliente e as ferramentas MCP de schematic
+   estão implementados. Download local é separado de busca/raspagem de sites.
 
 Esse plano não presume compatibilidade universal nem sucesso da progressão:
 receitas, quests, integrações e comportamento podem mudar entre versões e
@@ -534,6 +540,14 @@ retornam erro, nunca valores simulados.
   servidor foi deixado ativo. Dois fixtures sintéticos foram criados somente em
   `test-environment`; nenhum schematic pessoal foi copiado e ATM10 não foi
   iniciado ou alterado.
+- Download schematic MCP (2026-11-11): `npm test` passou (32/32),
+  `npm run build` e `npm run smoke:mcp` passaram; o smoke lista 18 ferramentas.
+  O teste end-to-end usou um servidor HTTP local em `127.0.0.1`, validou
+  elicitação/recusa, SHA-256 e sidecar, allowlist, redirecionamento externo,
+  tamanho, extensão, traversal, profundidade NBT e bomba gzip. Nenhum site real
+  foi acessado para download; busca/raspagem não foram implementadas. Os limites
+  do parser Java foram confirmados por leitura de `SchematicParser.java`, sem
+  alteração ou build Java nesta tarefa.
 - Milestone 1, Fase C: 13/13 GameTests passaram, cobrindo proposta, aprovação,
   cancelamento pendente/ativo, falha parcial, proteção sem claims e undo seguro.
   `npm test` (22/22), `npm run build` e `.\gradlew.bat build` passaram. O

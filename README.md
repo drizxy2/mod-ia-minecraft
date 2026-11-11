@@ -8,6 +8,9 @@ servidor Minecraft com o mod NeoForge. As ferramentas de consulta são
 `get_recipe_snapshot`. `inspect_schematic` faz prévia local de schematics.
 As consultas server-side `list_schematics`, `search_schematics`,
 `get_schematic_info` e `get_schematic_materials` são MCP somente leitura.
+`download_schematic` pode salvar `.schem`, `.litematic` e `.nbt` na pasta local
+`schematics/downloads`, mas fica desativada por padrão e exige domínios HTTPS
+permitidos e confirmação explícita; não cria planos nem altera o mundo.
 `propose_schematic_build` apenas solicita uma proposta pendente — nunca
 escreve blocos — e `get_schematic_build_status` é somente leitura; aprovação,
 cancelamento e undo continuam exclusivamente dentro do jogo.
@@ -33,10 +36,12 @@ no mundo integrado o MCP descobre essa pasta pela ponte local autenticada.
 
 O conjunto validado cobre status do servidor, mundo, estado do jogador,
 inventário, bloco isolado, região do jogador e snapshot paginado de registros
-ativos do servidor. As seis ferramentas MCP de schematic passaram nos testes
-de protocolo/WebSocket e foram exercitadas no servidor dedicado isolado; a
-proposta foi recusada porque a escrita estava desativada, e não houve proposta
-pendente para validar um status positivo. A prévia offline foi exercitada com arquivos `.litematic`,
+ativos do servidor. As ferramentas MCP de schematic passaram nos testes
+automatizados; as seis ferramentas de catálogo/construção também foram
+exercitadas no servidor dedicado isolado. O download foi testado contra um
+servidor HTTP local sintético, sem acessar sites reais. A proposta foi recusada
+porque a escrita estava desativada, e não houve proposta pendente para validar
+um status positivo. A prévia offline foi exercitada com arquivos `.litematic`,
 `.schem` e `.nbt`; `.schematic` tem cobertura automatizada. As consultas de
 quests e receitas ainda não foram validadas em runtime no ATM10.
 

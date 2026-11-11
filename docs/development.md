@@ -14,11 +14,10 @@ npm run smoke:mcp
 .\gradlew.bat runClient
 ```
 
-`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das dezessete
-ferramentas (quinze somente leitura, `propose_schematic_build` e
-`break_block`); também confirma que o MCP retorna indisponibilidade explícita
-quando o mod não está conectado. O smoke test não chama ferramentas de escrita
-nem altera o mundo.
+`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das dezoito
+ferramentas. Ele também confirma que o MCP retorna indisponibilidade explícita
+quando o mod não está conectado. O smoke test não chama ferramentas de escrita,
+não baixa arquivos e não altera o mundo.
 
 Antes de uma quebra, leia o estado atual do jogador e do bloco, explique no
 chat o jogador, dimensão, coordenada, bloco e efeito esperado e aguarde a
@@ -51,6 +50,67 @@ aparecem como “Needs attention”. A subtração do inventário é apenas
 informativa. `.schematic`, `.litematic` e
 `.nbt` continuam disponíveis somente na prévia TypeScript e são marcados como
 não suportados pelo catálogo Java.
+
+`download_schematic(url)` grava `.schem`, `.litematic` ou `.nbt` em
+`<pasta de schematics>/downloads/` e um sidecar JSON com URL, data, SHA-256,
+tamanho e nota de licença. A ferramenta é desativada por padrão e não oferece
+nenhuma operação MCP para alterar sua configuração:
+
+| Variável local do processo MCP | Padrão | Regra |
+|---|---|---|
+| `MINECRAFT_SCHEMATIC_DOWNLOAD_ENABLED` | `false` | Só habilita com valor `true` |
+| `MINECRAFT_SCHEMATIC_DOWNLOAD_ALLOWED_DOMAINS` | vazia | Domínios exatos separados por vírgula; sem curingas |
+| `MINECRAFT_SCHEMATIC_DOWNLOAD_MAX_BYTES` | `16777216` | Limite positivo de bytes, no máximo 16 MiB |
+
+A lista deve ser configurada pelo operador fora das ferramentas do agente. Só
+URLs HTTPS e domínios exatamente permitidos são aceitos; redirecionamentos são
+seguidos manualmente por até três etapas e cada destino é revalidado. O corpo
+é limitado em streaming mesmo sem `Content-Length`. Para calcular o hash e
+validar o formato, o MCP grava o conteúdo limitado em um diretório temporário,
+remove-o e então solicita elicitação explícita com URL, domínio, bytes,
+SHA-256, nome e nota de licença. Sem suporte de elicitação, em caso de recusa
+ou sem confirmação positiva, nenhum arquivo é gravado em
+`schematics/downloads`. Após aprovação, arquivo e sidecar são criados sem
+sobrescrever arquivos existentes. O download nunca cria proposta de construção
+nem escreve no mundo. Testes usam uma exceção interna não exposta ao MCP para
+servir fixtures em `127.0.0.1` por HTTP; o runtime normal continua exigindo
+HTTPS. Valores de query com nomes indicativos de token/segredo e fragmentos
+são ocultados na confirmação e no sidecar.
+
+A busca e raspagem de sites de schematics não foram implementadas. Em 2026-11-11,
+os termos oficiais de [Minecraft-Schematics.com](https://www.minecraft-schematics.com/terms/)
+(revisão de 2013) dizem que as schematics têm copyright de seus autores e que
+quem envia precisa deter os direitos. A [FAQ oficial](https://www.minecraft-schematics.com/help/)
+diz que é necessária conta para baixar; os links externos enviados ao site
+devem ser HTTPS e diretos, sem redirecionamento. Não encontramos API oficial
+(`/api/` respondeu 404) nem autorização explícita para raspagem; isso não concede
+licença geral de reutilização dos arquivos.
+
+Para [Planet Minecraft](https://www.planetminecraft.com/), as tentativas de ler
+as páginas de termos/API foram bloqueadas com HTTP 403. Não foi possível
+determinar se existe API oficial, regra de raspagem ou licença dos arquivos.
+Em [GrabCraft](https://www.grabcraft.com/), o
+[`robots.txt`](https://www.grabcraft.com/robots.txt) só exclui URLs de busca
+`?q=`; isso não é autorização para reutilizar conteúdo. Não localizamos termos
+de uso nem API oficial, e as licenças das plantas/arquivos individuais não
+foram verificadas.
+
+No [Abfielder](https://abfielder.com/), a página inicial e o sitemap mostram um
+catálogo com itens da comunidade e da loja; a [FAQ oficial](https://abfielder.com/faqs)
+descreve downloads de `.litematic`/`.schematic` e ressalta que versões podem não
+ser testadas/atualizadas. Não confirmamos termos de uso, política de API ou
+licenças dos arquivos; `/terms` e `/api` não estavam disponíveis. Para Planet
+Minecraft, GrabCraft e Abfielder, não presumimos permissão de raspagem/API nem
+licença dos arquivos. Nenhuma integração será feita sem permissão explícita
+verificável. Licenças individuais devem ser verificadas pelo usuário e
+registradas na nota do sidecar.
+
+O leitor Java verificado em `SchematicParser.java` impõe 16 MiB de arquivo
+comprimido, 64 MiB descomprimidos, profundidade NBT 64 e até 1.000.000 nós,
+equivalentes aos limites aplicados pelo leitor TypeScript durante a validação
+do download. O Java só suporta Sponge `.schem`; não há leitor Java para
+`.litematic` nem `.nbt`, portanto esses dois formatos ficam apenas armazenados e
+inspecionáveis localmente pelo TypeScript, sem suporte de construção pelo mod.
 
 O MCP oferece `list_schematics`, `search_schematics`, `get_schematic_info` e
 `get_schematic_materials` para consultas server-side limitadas e somente

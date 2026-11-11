@@ -18,6 +18,11 @@
   formatos `.litematic`, `.schematic`, `.schem` e `.nbt` com limites rígidos e
   retorna dimensões e contagens paginadas. Descarta campos NBT de entidades/
   blocos sem incluí-los na resposta, não baixa arquivos e não altera o mundo.
+- `download_schematic` é uma escrita local do processo MCP, não do mod: começa
+  desativada, usa uma lista local e exata de domínios HTTPS, limita o tamanho e
+  redirecionamentos, valida a schematic com o parser limitado e exige
+  elicitação MCP antes de criar arquivo e sidecar sem sobrescrita. Não cria
+  plano nem escreve no mundo.
 - O `SchematicCatalog` Java é o leitor autoritativo inicial para Sponge
   `.schem` v2/v3. Os comandos de operador `schem list`, `search`, `info` e
   `materials` leem arquivos de `<diretório do servidor>/schematics`, calculam
