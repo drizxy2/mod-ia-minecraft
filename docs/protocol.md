@@ -374,6 +374,10 @@ rejeita se o estado observado já não corresponder ao ID esperado. A chamada us
 o comportamento normal do jogador via `ServerPlayerGameMode.destroyBlock`,
 incluindo drops e regras de blocos multibloco: quebrar uma metade da cama pode
 remover a cama inteira. Isso não coloca blocos nem define estados arbitrários.
+O mod registra a configuração SERVER `allowBreakBlock`, com padrão `false`.
+Quando desativada, a solicitação é rejeitada com `error: "writes_disabled"`;
+essa configuração é verificada ao receber o pedido e novamente na thread do
+servidor antes da ação.
 
 Exemplo de requisição:
 
@@ -421,9 +425,9 @@ normal do jogador e correspondência do ID do bloco. Não carrega chunks. A
 resposta inclui o estado `broken` ou `rejected`, IDs de bloco antes/depois,
 erro explícito quando rejeitada e horário da observação. O agente deve reler o
 bloco após a chamada antes de relatar o resultado. Erros incluem
-`player_not_found`, `player_dimension_mismatch`, `chunk_not_loaded`,
-`state_changed`, `out_of_reach` e `break_denied`. Proteções de claims de outros
-mods não são verificadas.
+`writes_disabled`, `player_not_found`, `player_dimension_mismatch`,
+`chunk_not_loaded`, `state_changed`, `out_of_reach` e `break_denied`.
+Proteções de claims de outros mods não são verificadas.
 
 ## Resposta
 
