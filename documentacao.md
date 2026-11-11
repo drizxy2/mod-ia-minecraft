@@ -13,6 +13,8 @@ servidor Minecraft NeoForge por uma ponte local. As ferramentas MCP
 `get_registry_snapshot` fazem consultas somente leitura ao servidor. As
 consultas `get_quest_snapshot` (FTB Quests opcional) e `get_recipe_snapshot`
 (receitas do `RecipeManager` ativo) também são somente leitura.
+`list_schematics`, `search_schematics`, `get_schematic_info` e
+`get_schematic_materials` consultam o catálogo server-side sem alterar o mundo.
 `inspect_schematic` lê arquivos locais de um diretório configurado e retorna
 uma prévia limitada sem acessar ou alterar o mundo. Não há integração direta
 com modelo/provedor; MCP é a interface dos clientes.
@@ -331,7 +333,9 @@ construção é recusada por padrão; permitir sem claims exige configuração
 explícita e gera aviso. A HUD cliente usa o mesmo planejador e transformação,
 mostra o hash completo e envia somente uma solicitação `build propose`; a
 aprovação continua dentro do jogo. As ferramentas MCP específicas de schematic
-permanecem pendentes.
+incluem as consultas de catálogo, busca, info e materiais; a proposta e o
+status MCP ainda estão pendentes. Nenhuma ferramenta MCP aprova, cancela ou
+desfaz.
 
 Ao iniciar o mod no cliente físico, ele cria
 `<diretório da instância>/schematics` se a pasta não existir. O servidor MCP
@@ -362,8 +366,9 @@ Sequência sugerida:
 7. Só então usar a progressão até a ATM Star como cenário de integração e medir
    quais etapas são realmente concluídas no ATM10 e versão testados.
 8. A prévia local TypeScript, o catálogo Java Sponge `.schem` v2/v3, a execução
-   server-side com aprovação e o HUD cliente estão implementados; download
-   externo e ferramentas MCP de schematic seguem pendentes.
+   server-side com aprovação, o HUD cliente e as quatro ferramentas MCP
+   somente leitura de schematic estão implementados; download externo e as
+   ferramentas MCP de proposta/status seguem pendentes.
 
 Esse plano não presume compatibilidade universal nem sucesso da progressão:
 receitas, quests, integrações e comportamento podem mudar entre versões e
@@ -497,8 +502,12 @@ retornam erro, nunca valores simulados.
   correlação de consultas concorrentes com respostas fora de ordem.
 - `npm run build`: TypeScript compilado em modo estrito.
 - `npm run smoke:mcp`: cliente MCP real via stdio lista `minecraft_status` e
-  as onze ferramentas, e recebe indisponibilidade sem dados fictícios quando o
-  mod não está conectado.
+  as onze ferramentas na validação original, e recebe indisponibilidade sem
+  dados fictícios quando o mod não está conectado.
+- Fase E parcial: as quatro consultas MCP de schematic passaram nos testes de
+  protocolo e WebSocket simulados; `npm test` (25/25), `npm run build` e
+  `.\gradlew.bat test runGameTestServer build` (14/14 GameTests) passaram.
+  Ainda não foram exercitadas no servidor dedicado de `test-environment`.
 - `inspect_schematic`: prévia offline aprovada para as três amostras locais
   (`.litematic`, `.schem`, `.nbt`), todas com dimensões 80×60×38, 10.936 blocos
   não-ar e 16 tipos de bloco; a fixture automatizada cobre `.schematic`.
@@ -725,7 +734,7 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 11 | Consultar progresso de quests FTB sem escrita e receitas efetivas do servidor | Contratos e implementações read-only concluídos; validação runtime ATM10 pendente |
 | 12 | UI no cliente MCP (ex.: VS Code/Claude); sem suporte, oferecer ações/informações em texto e perguntar se abre o navegador | Planejada |
 | 13 | Validar coexistência com ATM10 e outros conjuntos representativos | Fase final; pendente |
-| 14 | Milestone 1: construção por schematic | Fases A–D implementadas; configuração de escrita desativada por padrão; ferramentas MCP de schematic pendentes em `docs/milestone-1-progress.md` |
+| 14 | Milestone 1: construção por schematic | Fases A–D implementadas; quatro consultas MCP de schematic somente leitura implementadas; proposta/status MCP pendentes em `docs/milestone-1-progress.md`; configuração de escrita desativada por padrão |
 
 
 ### Etapa 4 concluída: inspeção de um bloco

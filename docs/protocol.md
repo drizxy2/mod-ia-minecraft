@@ -366,6 +366,44 @@ KubeJS/CraftTweaker e não infere a origem de nenhuma alteração.
 `too_many_recipes`, `response_too_large` ou `recipe_data_unavailable`. Uma lista
 vazia é uma resposta válida quando não há receitas ativas.
 
+## Catálogo de schematics no servidor
+
+As ferramentas MCP `list_schematics`, `search_schematics`, `get_schematic_info`
+e `get_schematic_materials` consultam o diretório `schematics` do servidor
+ativo, por meio de `schematic_catalog_request` / `schematic_catalog_response`.
+`list` e `search` aceitam páginas de até 10 manifests; busca exige que todos os
+termos correspondam. `info` retorna um manifest e `materials` resolve blocos e
+itens contra os registros ativos. A resposta omite os campos metadata name e
+author, limita diagnósticos e não consulta inventário de jogador. As leituras
+de arquivos e cálculos demorados usam worker fora da thread de tick; resolução
+de materiais acessa registros no servidor e não lê nem escreve blocos do mundo.
+
+Exemplo de requisição:
+
+```json
+{
+  "protocolVersion": 2,
+  "type": "schematic_catalog_request",
+  "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
+  "operation": "list",
+  "page": 0,
+  "pageSize": 10
+}
+```
+
+Uma resposta inclui `operation`, paginação, `entries`, `manifest`, `fileName`,
+`materials`, `error` e `observedAt`; campos não usados são `null` ou listas
+vazias. O manifest contém hash SHA-256, formato, dimensões, contagens e status,
+sem metadados pessoais. O relatório de materiais inclui até cinco itens,
+blocos desconhecidos e diagnósticos, com totais de truncamento explícitos.
+Materiais indisponíveis por blocos desconhecidos não são estimados e o
+inventário é sempre marcado indisponível. Erros incluem `invalid_file_name`,
+`file_not_found`, `unsupported_format`, `invalid_search_term`,
+`page_out_of_range`, `schematic_worker_busy` e `response_too_large`.
+
+Essas ferramentas são somente leitura. Elas não propõem nem executam uma
+construção.
+
 ## Quebra direta de bloco
 
 `break_block` tenta quebrar imediatamente um bloco alvo por chamada. A

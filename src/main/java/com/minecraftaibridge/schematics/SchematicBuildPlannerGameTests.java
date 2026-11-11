@@ -13,6 +13,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -274,6 +275,49 @@ public final class SchematicBuildPlannerGameTests {
         helper.assertTrue(airPlan.preflightPassed() && airPlan.changes().isEmpty(),
                 "Schematic air must not clear an occupied destination.");
         helper.assertTrue(rejected, "Volumes above the fixed preflight limit must be refused.");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void resolvesMaterialsAgainstTheServerRegistryAndRefusesUnknownBlocks(GameTestHelper helper) {
+        Registry<Block> blocks = helper.getLevel().registryAccess().registryOrThrow(Registries.BLOCK);
+        Registry<Item> items = helper.getLevel().registryAccess().registryOrThrow(Registries.ITEM);
+        SchematicDocument known = document(
+                new SchematicTransform.Size(2, 1, 1),
+                List.of(
+                        entry("minecraft:stone"),
+                        entry("minecraft:water"),
+                        entry("minecraft:air"),
+                        entry("missingmod:unused_palette_entry")
+                ),
+                new int[]{0, 1},
+                new BitSet(),
+                0,
+                0
+        );
+        SchematicMaterials.Preparation prepared = SchematicMaterials.prepare(known, blocks, items);
+        SchematicMaterials.Report report = SchematicMaterials.analyze(known, prepared, Map.of(), false);
+        helper.assertTrue(prepared.unknownBlocks().isEmpty(),
+                "Known server blocks must be resolved for materials.");
+        helper.assertTrue(report.materials().stream().anyMatch(material ->
+                        material.itemId().equals("minecraft:stone") && material.required() == 1),
+                "Materials must use the active server's placement item registry.");
+        helper.assertTrue(report.attentionCount() == 1 && !report.inventoryAvailable(),
+                "A liquid must be marked Needs attention without reading player inventory.");
+
+        SchematicDocument unknown = document(
+                new SchematicTransform.Size(1, 1, 1),
+                List.of(entry("missingmod:not_real_block")),
+                new int[]{0},
+                new BitSet(),
+                0,
+                0
+        );
+        SchematicMaterials.Preparation unknownPreparation =
+                SchematicMaterials.prepare(unknown, blocks, items);
+        helper.assertTrue(unknownPreparation.unknownBlocks().size() == 1
+                        && unknownPreparation.assessments().isEmpty(),
+                "An unknown server block must refuse materials calculation.");
         helper.succeed();
     }
 

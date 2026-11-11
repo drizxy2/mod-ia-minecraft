@@ -455,6 +455,120 @@ export const recipeSnapshotResponseSchema = z
   })
   .strict();
 
+const schematicCatalogHeader = {
+  protocolVersion: z.literal(PROTOCOL_VERSION),
+  type: z.literal("schematic_catalog_request"),
+  requestId: z.string().uuid(),
+};
+
+export const schematicCatalogRequestSchema = z.discriminatedUnion("operation", [
+  z.object({
+    ...schematicCatalogHeader,
+    operation: z.literal("list"),
+    page: z.number().int().nonnegative().max(1_000_000),
+    pageSize: z.number().int().positive().max(10),
+  }).strict(),
+  z.object({
+    ...schematicCatalogHeader,
+    operation: z.literal("search"),
+    query: z.string().min(1).max(128),
+    page: z.number().int().nonnegative().max(1_000_000),
+    pageSize: z.number().int().positive().max(10),
+  }).strict(),
+  z.object({
+    ...schematicCatalogHeader,
+    operation: z.literal("info"),
+    fileName: z.string().min(1).max(255),
+  }).strict(),
+  z.object({
+    ...schematicCatalogHeader,
+    operation: z.literal("materials"),
+    fileName: z.string().min(1).max(255),
+  }).strict(),
+]);
+
+export const schematicManifestSnapshotSchema = z
+  .object({
+    fileName: z.string().min(1).max(255),
+    format: z.string().min(1).max(64),
+    sizeBytes: z.number().int().safe().nonnegative().nullable(),
+    sha256: z.string().regex(/^[a-f0-9]{64}$/).nullable(),
+    dimensions: z.object({
+      x: z.number().int().positive(),
+      y: z.number().int().positive(),
+      z: z.number().int().positive(),
+    }).strict().nullable(),
+    blockCount: z.number().int().nonnegative().nullable(),
+    nonAirBlockCount: z.number().int().nonnegative().nullable(),
+    uniqueBlockTypes: z.number().int().nonnegative().nullable(),
+    formatVersion: z.number().int().nonnegative().nullable(),
+    dataVersion: z.number().int().nonnegative().nullable(),
+    blockEntityCount: z.number().int().nonnegative().nullable(),
+    unlocatedBlockEntityCount: z.number().int().nonnegative().nullable(),
+    entityCount: z.number().int().nonnegative().nullable(),
+    status: z.string().min(1).max(64),
+  })
+  .strict();
+
+export const schematicMaterialsSnapshotSchema = z
+  .object({
+    materials: z.array(z.object({
+      itemId: z.string().min(1).max(255),
+      required: z.number().int().positive(),
+      blocks: z.string().max(256),
+    }).strict()).max(5),
+    materialCount: z.number().int().nonnegative(),
+    materialsOmitted: z.number().int().nonnegative(),
+    unknownBlocks: z.array(z.object({
+      blockId: z.string().min(1).max(255),
+      count: z.number().int().positive(),
+    }).strict()).max(5),
+    unknownBlockCount: z.number().int().nonnegative(),
+    unknownBlocksOmitted: z.number().int().nonnegative(),
+    needsAttention: z.array(z.string().max(256)).max(5),
+    needsAttentionCount: z.number().int().nonnegative(),
+    needsAttentionOmitted: z.number().int().nonnegative(),
+    blockEntitiesWithoutPosition: z.number().int().nonnegative(),
+    entityCount: z.number().int().nonnegative(),
+    inventoryAvailable: z.literal(false),
+  })
+  .strict();
+
+export const schematicCatalogResponseSchema = z
+  .object({
+    ...protocolHeader,
+    type: z.literal("schematic_catalog_response"),
+    requestId: z.string().uuid(),
+    operation: z.enum(["list", "search", "info", "materials"]),
+    page: z.number().int().nonnegative().max(1_000_000).nullable(),
+    pageSize: z.number().int().positive().max(10).nullable(),
+    total: z.number().int().nonnegative().nullable(),
+    hasMore: z.boolean(),
+    entries: z.array(schematicManifestSnapshotSchema).max(10),
+    manifest: schematicManifestSnapshotSchema.nullable(),
+    fileName: z.string().min(1).max(255).nullable(),
+    materials: schematicMaterialsSnapshotSchema.nullable(),
+    error: z.enum([
+      "server_unavailable",
+      "schematic_worker_busy",
+      "schematics_directory_unavailable",
+      "invalid_file_name",
+      "file_not_found",
+      "file_not_regular",
+      "path_outside_directory",
+      "unsupported_format",
+      "file_too_large",
+      "invalid_schematic",
+      "limits_exceeded",
+      "invalid_search_term",
+      "page_out_of_range",
+      "response_too_large",
+      "internal_error",
+    ]).nullable(),
+    observedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
 export const questEntrySchema = z
   .object({
     questId: z.string().min(1).max(20),
@@ -523,6 +637,7 @@ export const bridgeMessageSchema = z.discriminatedUnion("type", [
   registrySnapshotResponseSchema,
   questSnapshotResponseSchema,
   recipeSnapshotResponseSchema,
+  schematicCatalogResponseSchema,
 ]);
 
 export type MinecraftStatus = z.infer<typeof minecraftStatusSchema>;
@@ -539,3 +654,4 @@ export type RegistrySnapshot = z.infer<typeof registrySnapshotSchema>;
 export type RegistryEntry = z.infer<typeof registryEntrySchema>;
 export type QuestSnapshot = z.infer<typeof questSnapshotSchema>;
 export type RecipeSnapshot = z.infer<typeof recipeSnapshotSchema>;
+export type SchematicCatalogResponse = z.infer<typeof schematicCatalogResponseSchema>;

@@ -30,6 +30,10 @@ try {
     "get_recipe_snapshot",
     "get_quest_snapshot",
     "inspect_schematic",
+    "list_schematics",
+    "search_schematics",
+    "get_schematic_info",
+    "get_schematic_materials",
     "get_registry_snapshot",
   ]);
 

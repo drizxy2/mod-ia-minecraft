@@ -14,10 +14,12 @@ instruções:
 ## Estado e limites atuais
 
 - Alvo confirmado: Minecraft 1.21.1, NeoForge 21.1.215 e Java 21.
-- O MCP oferece dez ferramentas de consulta somente leitura: `minecraft_status`,
+- O MCP oferece quatorze ferramentas de consulta somente leitura: `minecraft_status`,
   `get_world_info`, `get_player_state`, `get_player_inventory`,
   `get_block_state`, `get_player_region`, `get_registry_snapshot`,
-  `get_quest_snapshot`, `get_recipe_snapshot` e `inspect_schematic`.
+  `get_quest_snapshot`, `get_recipe_snapshot`, `inspect_schematic`,
+  `list_schematics`, `search_schematics`, `get_schematic_info` e
+  `get_schematic_materials`.
 - `break_block` quebra imediatamente um único bloco alvo, após confirmação
   explícita do usuário no chat para o alvo e efeito exatos. O servidor não
   consegue verificar essa confirmação; não existe aprovação no Minecraft.

@@ -21,6 +21,8 @@ import {
   questSnapshotResponseSchema,
   recipeSnapshotRequestSchema,
   recipeSnapshotResponseSchema,
+  schematicCatalogRequestSchema,
+  schematicCatalogResponseSchema,
   serverHelloSchema,
   statusRequestSchema,
   worldInfoSchema,
@@ -93,6 +95,87 @@ test("accepts only absolute client schematic directory paths ending in schematic
     serverHelloSchema.safeParse({
       ...hello,
       schematicsDirectory: "C:\\instance\\config",
+    }).success,
+    false,
+  );
+});
+
+test("validates the bounded server schematic catalog operations", () => {
+  const header = {
+    protocolVersion: 2,
+    type: "schematic_catalog_request",
+    requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
+  };
+  for (const request of [
+    { ...header, operation: "list", page: 0, pageSize: 10 },
+    { ...header, operation: "search", query: "stone", page: 0, pageSize: 10 },
+    { ...header, operation: "info", fileName: "tree.schem" },
+    { ...header, operation: "materials", fileName: "tree.schem" },
+  ]) {
+    assert.equal(schematicCatalogRequestSchema.safeParse(request).success, true);
+  }
+  assert.equal(
+    schematicCatalogRequestSchema.safeParse({
+      ...header, operation: "list", page: 0, pageSize: 11,
+    }).success,
+    false,
+  );
+  assert.equal(
+    schematicCatalogRequestSchema.safeParse({
+      ...header, operation: "info", fileName: "tree.schem", page: 0,
+    }).success,
+    false,
+  );
+  assert.equal(
+    schematicCatalogRequestSchema.safeParse({
+      ...header, operation: "delete", fileName: "tree.schem",
+    }).success,
+    false,
+  );
+});
+
+test("validates bounded schematic catalog results without exposing player inventory", () => {
+  const response = {
+    protocolVersion: 2,
+    type: "schematic_catalog_response",
+    requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
+    operation: "materials",
+    page: null,
+    pageSize: null,
+    total: 1,
+    hasMore: false,
+    entries: [],
+    manifest: null,
+    fileName: "tree.schem",
+    materials: {
+      materials: [{ itemId: "minecraft:oak_planks", required: 2, blocks: "minecraft:oak_planks x2" }],
+      materialCount: 1,
+      materialsOmitted: 0,
+      unknownBlocks: [],
+      unknownBlockCount: 0,
+      unknownBlocksOmitted: 0,
+      needsAttention: [],
+      needsAttentionCount: 0,
+      needsAttentionOmitted: 0,
+      blockEntitiesWithoutPosition: 0,
+      entityCount: 0,
+      inventoryAvailable: false,
+    },
+    error: null,
+    observedAt: new Date().toISOString(),
+  };
+  assert.equal(schematicCatalogResponseSchema.safeParse(response).success, true);
+  assert.equal(
+    schematicCatalogResponseSchema.safeParse({
+      ...response,
+      materials: { ...response.materials, inventoryAvailable: true },
+    }).success,
+    false,
+  );
+  assert.equal(
+    schematicCatalogResponseSchema.safeParse({
+      ...response,
+      unexpected: "extra",
     }).success,
     false,
   );

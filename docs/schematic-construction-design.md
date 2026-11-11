@@ -1,8 +1,9 @@
 # Milestone 1: construção por schematic
 
 Este documento acompanha a construção por schematic, cuja autoridade é o
-servidor. As Fases A, B, C e D estão implementadas; as ferramentas MCP
-específicas continuam pendentes. O formato inicial é Sponge `.schem` v2/v3.
+servidor. As Fases A, B, C e D estão implementadas; as ferramentas MCP de
+leitura da Fase E foram adicionadas, enquanto proposta/status MCP continuam
+pendentes. O formato inicial é Sponge `.schem` v2/v3.
 
 ## Base existente do catálogo
 
@@ -18,6 +19,7 @@ As evidências atuais de runtime estão em `docs/clean-server-test.md`.
 | Plano sem escrita | `SchematicBuildPlanner`, `SchematicBuildPlan` e `SchematicCommands`; `build plan ... [--replace]` | Cinco GameTests e prévia runtime de schematics conhecida/desconhecida; conflito de neve e lista de destruição confirmados com `--replace` | Preservar as verificações de estado, altura, borda e chunks |
 | Execução server-side | `SchematicBuildService`, `SchematicBuildJournal`, `SchematicBuildProtection`, `BridgeConfig` | 13 GameTests passaram; servidor dedicado confirmou proposta recusada com a escrita desativada. Diário SavedData registra estado anterior e progresso | Nenhuma integração de claims está registrada; escrita dedicada e compatibilidade com claims permanecem não verificadas |
 | HUD cliente | `SchematicPlacementHud`, `SchematicPlacementState`, `SchematicHudConfig`; eventos NeoForge de renderização, camada GUI e key mapping | `npm test` (22/22), `npm run build`, `.\gradlew.bat test runGameTestServer build` (13/13); inspeção visual ainda não executada | Seguir `docs/milestone-1-manual-test.md`; cópia cliente/servidor deve coincidir em multiplayer |
+| Ferramentas MCP de leitura | `list_schematics`, `search_schematics`, `get_schematic_info`, `get_schematic_materials`; protocolo v2, schemas Zod/JSON Schema, handler Java | Testes MCP em memória e protocolo; GameTest valida relatório de materiais contra os registros do servidor | Proposta e status MCP ainda pendentes; nenhuma ferramenta de aprovação/cancelamento/undo |
 | Testes | Testes unitários em `src/test/java/com/minecraftaibridge/schematics/SchematicParserTest.java`, `SchematicTransformTest.java`; GameTests em `SchematicBlockStateTransformGameTests.java`, `SchematicBuildPlannerGameTests.java` e `SchematicBuildServiceGameTests.java` | 13 GameTests passaram em NeoForge 21.1.215. O runtime dedicado foi somente leitura; a execução sintética ocorreu em `run/gameTestServer` | Preservar o GameTest Server isolado; não substituir por bootstrap vanilla incompleto |
 
 ## HUD de posicionamento (Fase D)

@@ -14,10 +14,10 @@ npm run smoke:mcp
 .\gradlew.bat runClient
 ```
 
-`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das onze
-ferramentas (dez somente leitura e `break_block`); também confirma que o MCP
-retorna indisponibilidade explícita quando o mod não está conectado. O smoke
-test não chama `break_block` nem altera o mundo.
+`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das quinze
+ferramentas (quatorze somente leitura e `break_block`); também confirma que o
+MCP retorna indisponibilidade explícita quando o mod não está conectado. O
+smoke test não chama `break_block` nem altera o mundo.
 
 Antes de uma quebra, leia o estado atual do jogador e do bloco, explique no
 chat o jogador, dimensão, coordenada, bloco e efeito esperado e aguarde a
@@ -50,6 +50,10 @@ aparecem como “Needs attention”. A subtração do inventário é apenas
 informativa. `.schematic`, `.litematic` e
 `.nbt` continuam disponíveis somente na prévia TypeScript e são marcados como
 não suportados pelo catálogo Java.
+
+O MCP oferece `list_schematics`, `search_schematics`, `get_schematic_info` e
+`get_schematic_materials` para consultas server-side limitadas e somente
+leitura. Nenhuma ferramenta MCP propõe, aprova, cancela ou desfaz construções.
 
 `/minecraftaibridge build plan <arquivo> <x> <y> <z> <rotação> <espelho>`
 gera uma prévia somente leitura. Use `none`, `cw90`, `cw180` ou `ccw90` para a

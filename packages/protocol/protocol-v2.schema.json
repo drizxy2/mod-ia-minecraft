@@ -23,7 +23,9 @@
     { "$ref": "#/$defs/questSnapshotRequest" },
     { "$ref": "#/$defs/questSnapshotResponse" },
     { "$ref": "#/$defs/recipeSnapshotRequest" },
-    { "$ref": "#/$defs/recipeSnapshotResponse" }
+    { "$ref": "#/$defs/recipeSnapshotResponse" },
+    { "$ref": "#/$defs/schematicCatalogRequest" },
+    { "$ref": "#/$defs/schematicCatalogResponse" }
   ],
   "$defs": {
     "serverHello": {
@@ -437,6 +439,203 @@
           ]
         },
         "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "schematicCatalogRequest": {
+      "oneOf": [
+        { "$ref": "#/$defs/schematicListRequest" },
+        { "$ref": "#/$defs/schematicSearchRequest" },
+        { "$ref": "#/$defs/schematicFileRequest" }
+      ]
+    },
+    "schematicListRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "operation", "page", "pageSize"],
+      "properties": {
+        "protocolVersion": { "const": 2 },
+        "type": { "const": "schematic_catalog_request" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "operation": { "const": "list" },
+        "page": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "pageSize": { "type": "integer", "minimum": 1, "maximum": 10 }
+      }
+    },
+    "schematicSearchRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "operation", "query", "page", "pageSize"],
+      "properties": {
+        "protocolVersion": { "const": 2 },
+        "type": { "const": "schematic_catalog_request" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "operation": { "const": "search" },
+        "query": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "page": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "pageSize": { "type": "integer", "minimum": 1, "maximum": 10 }
+      }
+    },
+    "schematicFileRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "type", "requestId", "operation", "fileName"],
+      "properties": {
+        "protocolVersion": { "const": 2 },
+        "type": { "const": "schematic_catalog_request" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "operation": { "enum": ["info", "materials"] },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 255 }
+      }
+    },
+    "schematicCatalogResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocolVersion", "type", "requestId", "operation", "page", "pageSize", "total",
+        "hasMore", "entries", "manifest", "fileName", "materials", "error", "observedAt"
+      ],
+      "properties": {
+        "protocolVersion": { "const": 2 },
+        "type": { "const": "schematic_catalog_response" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "operation": { "enum": ["list", "search", "info", "materials"] },
+        "page": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+        "pageSize": { "type": ["integer", "null"], "minimum": 1, "maximum": 10 },
+        "total": { "type": ["integer", "null"], "minimum": 0 },
+        "hasMore": { "type": "boolean" },
+        "entries": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/schematicManifestSnapshot" }
+        },
+        "manifest": {
+          "anyOf": [
+            { "$ref": "#/$defs/schematicManifestSnapshot" },
+            { "type": "null" }
+          ]
+        },
+        "fileName": { "type": ["string", "null"], "minLength": 1, "maxLength": 255 },
+        "materials": {
+          "anyOf": [
+            { "$ref": "#/$defs/schematicMaterialsSnapshot" },
+            { "type": "null" }
+          ]
+        },
+        "error": {
+          "enum": [
+            "server_unavailable",
+            "schematic_worker_busy",
+            "schematics_directory_unavailable",
+            "invalid_file_name",
+            "file_not_found",
+            "file_not_regular",
+            "path_outside_directory",
+            "unsupported_format",
+            "file_too_large",
+            "invalid_schematic",
+            "limits_exceeded",
+            "invalid_search_term",
+            "page_out_of_range",
+            "response_too_large",
+            "internal_error",
+            null
+          ]
+        },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "schematicManifestSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fileName", "format", "sizeBytes", "sha256", "dimensions", "blockCount",
+        "nonAirBlockCount", "uniqueBlockTypes", "formatVersion", "dataVersion",
+        "blockEntityCount", "unlocatedBlockEntityCount", "entityCount", "status"
+      ],
+      "properties": {
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "format": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "sizeBytes": { "type": ["integer", "null"], "minimum": 0 },
+        "sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+        "dimensions": {
+          "anyOf": [
+            { "$ref": "#/$defs/schematicDimensions" },
+            { "type": "null" }
+          ]
+        },
+        "blockCount": { "type": ["integer", "null"], "minimum": 0 },
+        "nonAirBlockCount": { "type": ["integer", "null"], "minimum": 0 },
+        "uniqueBlockTypes": { "type": ["integer", "null"], "minimum": 0 },
+        "formatVersion": { "type": ["integer", "null"], "minimum": 0 },
+        "dataVersion": { "type": ["integer", "null"], "minimum": 0 },
+        "blockEntityCount": { "type": ["integer", "null"], "minimum": 0 },
+        "unlocatedBlockEntityCount": { "type": ["integer", "null"], "minimum": 0 },
+        "entityCount": { "type": ["integer", "null"], "minimum": 0 },
+        "status": { "type": "string", "minLength": 1, "maxLength": 64 }
+      }
+    },
+    "schematicDimensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 1 },
+        "y": { "type": "integer", "minimum": 1 },
+        "z": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "schematicMaterialsSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "materials", "materialCount", "materialsOmitted", "unknownBlocks", "unknownBlockCount",
+        "unknownBlocksOmitted", "needsAttention", "needsAttentionCount", "needsAttentionOmitted",
+        "blockEntitiesWithoutPosition", "entityCount", "inventoryAvailable"
+      ],
+      "properties": {
+        "materials": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/schematicMaterialLine" }
+        },
+        "materialCount": { "type": "integer", "minimum": 0 },
+        "materialsOmitted": { "type": "integer", "minimum": 0 },
+        "unknownBlocks": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/schematicUnknownBlock" }
+        },
+        "unknownBlockCount": { "type": "integer", "minimum": 0 },
+        "unknownBlocksOmitted": { "type": "integer", "minimum": 0 },
+        "needsAttention": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "type": "string", "maxLength": 256 }
+        },
+        "needsAttentionCount": { "type": "integer", "minimum": 0 },
+        "needsAttentionOmitted": { "type": "integer", "minimum": 0 },
+        "blockEntitiesWithoutPosition": { "type": "integer", "minimum": 0 },
+        "entityCount": { "type": "integer", "minimum": 0 },
+        "inventoryAvailable": { "const": false }
+      }
+    },
+    "schematicMaterialLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "required", "blocks"],
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "required": { "type": "integer", "minimum": 1 },
+        "blocks": { "type": "string", "maxLength": 256 }
+      }
+    },
+    "schematicUnknownBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blockId", "count"],
+      "properties": {
+        "blockId": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "count": { "type": "integer", "minimum": 1 }
       }
     },
     "recipeSnapshot": {

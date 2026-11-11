@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.minecraftaibridge.BridgeConfig;
 import com.minecraftaibridge.MinecraftAIBridge;
+import com.minecraftaibridge.schematics.SchematicBridgeService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -65,6 +66,7 @@ public final class MinecraftBridgeClient implements AutoCloseable {
     private static final int MAX_QUESTS = 10_000;
     private static final int MAX_QUEST_DEPENDENCIES = 16;
     private static final int MAX_RECIPE_PAGE_SIZE = 5;
+    private static final int MAX_SCHEMATIC_PAGE_SIZE = 10;
     private static final int MAX_RECIPE_INGREDIENTS = 16;
     private static final int MAX_RECIPE_ALTERNATIVES = 16;
     private static final int MAX_RECIPES = 100_000;
@@ -272,6 +274,7 @@ public final class MinecraftBridgeClient implements AutoCloseable {
                 case "registry_snapshot_request" -> handleRegistrySnapshotRequest(socket, request);
                 case "quest_snapshot_request" -> handleQuestSnapshotRequest(socket, request);
                 case "recipe_snapshot_request" -> handleRecipeSnapshotRequest(socket, request);
+                case "schematic_catalog_request" -> handleSchematicCatalogRequest(socket, request);
                 default -> rejectRequest();
             }
         } catch (RuntimeException exception) {
@@ -543,6 +546,84 @@ public final class MinecraftBridgeClient implements AutoCloseable {
             return null;
         }
         return request.get(field).getAsString();
+    }
+
+    private void handleSchematicCatalogRequest(WebSocket socket, JsonObject request) {
+        String operation = readString(request, "operation");
+        String fileName = request.has("fileName") ? readString(request, "fileName") : null;
+        String query = request.has("query") ? readString(request, "query") : null;
+        Integer page = request.has("page") ? readInteger(request, "page") : null;
+        Integer pageSize = request.has("pageSize") ? readInteger(request, "pageSize") : null;
+        boolean paged = "list".equals(operation) || "search".equals(operation);
+        boolean validShape = switch (operation == null ? "" : operation) {
+            case "list" -> request.size() == 6 && page != null && pageSize != null;
+            case "search" -> request.size() == 7 && query != null && page != null && pageSize != null;
+            case "info", "materials" -> request.size() == 5 && fileName != null;
+            default -> false;
+        };
+        if (!validShape
+                || (paged && (page < 0 || page > 1_000_000
+                || pageSize <= 0 || pageSize > MAX_SCHEMATIC_PAGE_SIZE))
+                || (fileName != null && (fileName.isBlank() || fileName.length() > 255))
+                || (query != null && (query.isBlank() || query.length() > 128))) {
+            rejectRequest();
+            return;
+        }
+
+        MinecraftServer activeServer = server;
+        if (activeServer == null || closed.get()) {
+            sendSchematicCatalogError(socket, request, operation, page, pageSize, "server_unavailable");
+            return;
+        }
+        SchematicBridgeService.CatalogRequest catalogRequest = new SchematicBridgeService.CatalogRequest(
+                operation, fileName, query, page == null ? 0 : page, pageSize == null ? MAX_SCHEMATIC_PAGE_SIZE : pageSize
+        );
+        SchematicBridgeService.requestCatalog(activeServer, catalogRequest, result -> {
+            if (closed.get() || server != activeServer) {
+                return;
+            }
+            JsonObject response = createResponseHeader("schematic_catalog_response", request);
+            response.addProperty("operation", result.operation());
+            response.add("page", GSON.toJsonTree(result.page()));
+            response.add("pageSize", GSON.toJsonTree(result.pageSize()));
+            response.add("total", GSON.toJsonTree(result.total()));
+            response.addProperty("hasMore", result.hasMore());
+            response.add("entries", GSON.toJsonTree(result.entries()));
+            response.add("manifest", GSON.toJsonTree(result.manifest()));
+            response.add("fileName", GSON.toJsonTree(result.fileName()));
+            response.add("materials", GSON.toJsonTree(result.materials()));
+            response.add("error", GSON.toJsonTree(result.error()));
+            response.addProperty("observedAt", result.observedAt());
+            if (GSON.toJson(response).length() > MAX_MESSAGE_CHARS) {
+                sendSchematicCatalogError(
+                        socket, request, operation, page, pageSize, "response_too_large");
+                return;
+            }
+            sendResponse(socket, response);
+        });
+    }
+
+    private void sendSchematicCatalogError(
+            WebSocket socket,
+            JsonObject request,
+            String operation,
+            Integer page,
+            Integer pageSize,
+            String error
+    ) {
+        JsonObject response = createResponseHeader("schematic_catalog_response", request);
+        response.addProperty("operation", operation);
+        response.add("page", GSON.toJsonTree(page));
+        response.add("pageSize", GSON.toJsonTree(pageSize));
+        response.add("total", null);
+        response.addProperty("hasMore", false);
+        response.add("entries", new JsonArray());
+        response.add("manifest", null);
+        response.add("fileName", null);
+        response.add("materials", null);
+        response.addProperty("error", error);
+        response.addProperty("observedAt", Instant.now().toString());
+        sendResponse(socket, response);
     }
 
     private void sendBlockStateError(WebSocket socket, JsonObject request, String error) {

@@ -6,6 +6,8 @@ servidor Minecraft com o mod NeoForge. As ferramentas de consulta são
 `get_player_inventory`, `get_block_state`, `get_player_region` e
 `get_registry_snapshot`, além das consultas `get_quest_snapshot` e
 `get_recipe_snapshot`. `inspect_schematic` faz prévia local de schematics.
+As consultas server-side `list_schematics`, `search_schematics`,
+`get_schematic_info` e `get_schematic_materials` são MCP somente leitura.
 No servidor, o catálogo Java oferece `/minecraftaibridge schem list`,
 `search`, `info` e `materials`, todos somente leitura; o leitor autoritativo
 inicial suporta Sponge `.schem` v2/v3. A prévia TypeScript continua separada e
@@ -28,7 +30,9 @@ no mundo integrado o MCP descobre essa pasta pela ponte local autenticada.
 
 O conjunto validado cobre status do servidor, mundo, estado do jogador,
 inventário, bloco isolado, região do jogador e snapshot paginado de registros
-ativos do servidor. A prévia offline foi exercitada com arquivos `.litematic`,
+ativos do servidor. As quatro consultas MCP de catálogo server-side foram
+implementadas e passaram nos testes de protocolo/WebSocket simulados; ainda
+falta validá-las no servidor dedicado. A prévia offline foi exercitada com arquivos `.litematic`,
 `.schem` e `.nbt`; `.schematic` tem cobertura automatizada. As consultas de
 quests e receitas ainda não foram validadas em runtime no ATM10.
 

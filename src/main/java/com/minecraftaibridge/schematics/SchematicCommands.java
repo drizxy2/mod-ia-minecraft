@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -23,15 +22,11 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.Property;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
@@ -444,17 +439,9 @@ public final class SchematicCommands {
     private static void sendMaterials(CommandSourceStack source, SchematicDocument document, int page) {
         Registry<Block> blockRegistry = source.getServer().registryAccess().registryOrThrow(Registries.BLOCK);
         Registry<Item> itemRegistry = source.getServer().registryAccess().registryOrThrow(Registries.ITEM);
-        Map<String, Block> blocks = new HashMap<>();
-        List<Map.Entry<String, Integer>> unknown = new ArrayList<>();
-        for (Map.Entry<String, Integer> entry : document.blockCounts().entrySet()) {
-            ResourceLocation id = ResourceLocation.tryParse(entry.getKey());
-            Optional<Block> block = id == null ? Optional.empty() : blockRegistry.getOptional(id);
-            if (block.isEmpty()) {
-                unknown.add(entry);
-            } else {
-                blocks.put(entry.getKey(), block.get());
-            }
-        }
+        SchematicMaterials.Preparation preparation =
+                SchematicMaterials.prepare(document, blockRegistry, itemRegistry);
+        List<SchematicMaterials.UnknownBlock> unknown = preparation.unknownBlocks();
         if (!unknown.isEmpty()) {
             int pageCount = (unknown.size() + MAX_DIAGNOSTIC_ENTRIES - 1) / MAX_DIAGNOSTIC_ENTRIES;
             if (page >= pageCount) {
@@ -471,9 +458,9 @@ public final class SchematicCommands {
             int start = page * MAX_DIAGNOSTIC_ENTRIES;
             int end = Math.min(start + MAX_DIAGNOSTIC_ENTRIES, unknown.size());
             for (int i = start; i < end; i++) {
-                Map.Entry<String, Integer> entry = unknown.get(i);
+                SchematicMaterials.UnknownBlock entry = unknown.get(i);
                 source.sendFailure(Component.literal(
-                        "Needs attention: unknown block " + entry.getKey() + " x" + entry.getValue() + "."
+                        "Needs attention: unknown block " + entry.blockId() + " x" + entry.count() + "."
                 ));
             }
             if (end < unknown.size()) {
@@ -483,38 +470,6 @@ public final class SchematicCommands {
             return;
         }
 
-        PaletteAssessment[] assessments = new PaletteAssessment[document.palette().size()];
-        for (int paletteIndex = 0; paletteIndex < document.palette().size(); paletteIndex++) {
-            SchematicDocument.PaletteEntry entry = document.palette().get(paletteIndex);
-            Block block = blocks.get(entry.blockId());
-            if (block == null) {
-                continue;
-            }
-            BlockState state = block.defaultBlockState();
-            boolean invalidProperties = false;
-            for (Map.Entry<String, String> propertyValue : entry.properties().entrySet()) {
-                Property<?> property = block.getStateDefinition().getProperty(propertyValue.getKey());
-                if (property == null) {
-                    invalidProperties = true;
-                    continue;
-                }
-                BlockState updated = setProperty(state, property, propertyValue.getValue());
-                if (updated == null) {
-                    invalidProperties = true;
-                } else {
-                    state = updated;
-                }
-            }
-            assessments[paletteIndex] = new PaletteAssessment(
-                    entry.stateName(),
-                    itemRegistry.getKey(block.asItem()).toString(),
-                    !state.getFluidState().isEmpty(),
-                    state.hasBlockEntity(),
-                    block.asItem() == Items.AIR,
-                    invalidProperties
-            );
-        }
-
         ServerPlayer player = source.getPlayer();
         Map<String, Integer> inventory = Map.copyOf(inventoryCounts(player, itemRegistry));
         boolean inventoryAvailable = player != null;
@@ -522,12 +477,8 @@ public final class SchematicCommands {
         try {
             FILE_WORKER.execute(() -> {
                 try {
-                    MaterialsReport report = analyzeMaterials(
-                            document,
-                            assessments,
-                            inventory,
-                            inventoryAvailable
-                    );
+                    SchematicMaterials.Report report = SchematicMaterials.analyze(
+                            document, preparation, inventory, inventoryAvailable);
                     server.execute(() -> {
                         if (!server.isStopped()) {
                             sendMaterialsReport(source, document, report);
@@ -550,86 +501,10 @@ public final class SchematicCommands {
         }
     }
 
-    private static MaterialsReport analyzeMaterials(
-            SchematicDocument document,
-            PaletteAssessment[] assessments,
-            Map<String, Integer> inventory,
-            boolean inventoryAvailable
-    ) {
-        Map<String, MaterialRequirement> materials = new TreeMap<>();
-        for (int paletteIndex = 0; paletteIndex < assessments.length; paletteIndex++) {
-            int count = document.paletteUsage(paletteIndex);
-            PaletteAssessment assessment = assessments[paletteIndex];
-            if (count == 0 || assessment == null || isAir(document.palette().get(paletteIndex).blockId())) {
-                continue;
-            }
-            if (!assessment.noPlacementItem()) {
-                materials.computeIfAbsent(assessment.itemId(), ignored -> new MaterialRequirement())
-                        .add(assessment.stateName(), count);
-            }
-        }
-
-        List<String> attention = new ArrayList<>();
-        int attentionCount = 0;
-        int width = document.dimensions().x();
-        int length = document.dimensions().z();
-        for (int index = 0; index < document.blockCount(); index++) {
-            int paletteIndex = document.paletteIndexAt(index);
-            PaletteAssessment assessment = assessments[paletteIndex];
-            if (assessment == null || isAir(document.palette().get(paletteIndex).blockId())) {
-                continue;
-            }
-            List<String> reasons = new ArrayList<>(4);
-            if (assessment.invalidProperties()) {
-                reasons.add("invalid_state_properties");
-            }
-            if (assessment.liquid()) {
-                reasons.add("liquid");
-            }
-            if (assessment.blockEntity() || document.hasBlockEntityAt(index)) {
-                reasons.add("block_entity");
-            }
-            if (assessment.noPlacementItem()) {
-                reasons.add("no_placement_item");
-            }
-            if (reasons.isEmpty()) {
-                continue;
-            }
-            attentionCount++;
-            if (attention.size() < MAX_DIAGNOSTIC_ENTRIES) {
-                int x = index % width;
-                int z = (index / width) % length;
-                int y = index / (width * length);
-                attention.add(
-                        "Needs attention: " + assessment.stateName() + " at "
-                                + x + "," + y + "," + z + " (" + String.join(", ", reasons) + ")."
-                );
-            }
-        }
-
-        List<MaterialLine> materialLines = materials.entrySet().stream()
-                .limit(MAX_DIAGNOSTIC_ENTRIES)
-                .map(entry -> new MaterialLine(
-                        entry.getKey(),
-                        entry.getValue().required,
-                        inventory.getOrDefault(entry.getKey(), 0),
-                        entry.getValue().blockSummary()
-                ))
-                .toList();
-        return new MaterialsReport(
-                materialLines,
-                materials.size() - materialLines.size(),
-                attention,
-                attentionCount,
-                attentionCount - attention.size(),
-                inventoryAvailable
-        );
-    }
-
     private static void sendMaterialsReport(
             CommandSourceStack source,
             SchematicDocument document,
-            MaterialsReport report
+            SchematicMaterials.Report report
     ) {
         source.sendSuccess(() -> Component.literal(
                 "Materials for " + document.fileName()
@@ -639,7 +514,7 @@ public final class SchematicCommands {
         if (report.materials().isEmpty()) {
             source.sendSuccess(() -> Component.literal("No placeable item requirements were found."), false);
         }
-        for (MaterialLine material : report.materials()) {
+        for (SchematicMaterials.MaterialLine material : report.materials()) {
             int missing = report.inventoryAvailable()
                     ? Math.max(0, material.required() - material.inventoryCount())
                     : -1;
@@ -686,20 +561,6 @@ public final class SchematicCommands {
         }
     }
 
-    private static boolean isAir(String blockId) {
-        return blockId.equals("minecraft:air")
-                || blockId.equals("minecraft:cave_air")
-                || blockId.equals("minecraft:void_air");
-    }
-
-    private static <T extends Comparable<T>> BlockState setProperty(
-            BlockState state,
-            Property<T> property,
-            String value
-    ) {
-        return property.getValue(value).map(parsed -> state.setValue(property, parsed)).orElse(null);
-    }
-
     private static Map<String, Integer> inventoryCounts(ServerPlayer player, Registry<Item> itemRegistry) {
         Map<String, Integer> result = new HashMap<>();
         if (player == null) {
@@ -730,43 +591,4 @@ public final class SchematicCommands {
         void accept(CommandSourceStack source, T value);
     }
 
-    private record PaletteAssessment(
-            String stateName,
-            String itemId,
-            boolean liquid,
-            boolean blockEntity,
-            boolean noPlacementItem,
-            boolean invalidProperties
-    ) {
-    }
-
-    private record MaterialLine(String itemId, int required, int inventoryCount, String blocks) {
-    }
-
-    private record MaterialsReport(
-            List<MaterialLine> materials,
-            int materialsOmitted,
-            List<String> attention,
-            int attentionCount,
-            int attentionOmitted,
-            boolean inventoryAvailable
-    ) {
-    }
-
-    private static final class MaterialRequirement {
-        private int required;
-        private final Map<String, Integer> blocks = new TreeMap<>();
-
-        private void add(String blockState, int count) {
-            required += count;
-            blocks.merge(blockState, count, Integer::sum);
-        }
-
-        private String blockSummary() {
-            return blocks.entrySet().stream()
-                    .map(entry -> entry.getKey() + " x" + entry.getValue())
-                    .reduce((left, right) -> left + ", " + right)
-                    .orElse("");
-        }
-    }
 }

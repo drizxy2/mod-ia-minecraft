@@ -78,6 +78,10 @@ test("requires bridge authentication and exposes confirmed block breaking and li
         "get_recipe_snapshot",
         "get_quest_snapshot",
         "inspect_schematic",
+        "list_schematics",
+        "search_schematics",
+        "get_schematic_info",
+        "get_schematic_materials",
         "get_registry_snapshot",
       ],
     );
@@ -173,6 +177,165 @@ test("requires bridge authentication and exposes confirmed block breaking and li
       await mcpServer.close();
     }
     modSocket?.close();
+    await bridge.close();
+  }
+});
+
+test("routes server schematic list, search, info, and materials tools without write operations", async () => {
+  const bridge = await startBridgeSocketServer(TOKEN, 0);
+  const modSocket = new WebSocket(`ws://127.0.0.1:${bridge.port}`, {
+    headers: { Authorization: `Bearer ${TOKEN}` },
+  });
+  const mcpServer = createMcpServer(bridge.state);
+  const client = new Client({ name: "schematic-catalog-test", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
+  try {
+    await once(modSocket, "open");
+    modSocket.send(JSON.stringify({
+      protocolVersion: 2,
+      type: "server_hello",
+      modId: "minecraftaibridge",
+      gameVersion: "1.21.1",
+      neoForgeVersion: "21.1.215",
+      modVersion: "0.1.0",
+    }));
+    const connectedDeadline = Date.now() + 2_000;
+    while (!bridge.state.isConnected && Date.now() < connectedDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+
+    await mcpServer.connect(serverTransport);
+    await client.connect(clientTransport);
+    const tools = await client.listTools();
+    assert.ok(tools.tools.some((tool) => tool.name === "list_schematics"));
+    assert.ok(tools.tools.some((tool) => tool.name === "search_schematics"));
+    assert.ok(tools.tools.some((tool) => tool.name === "get_schematic_info"));
+    assert.ok(tools.tools.some((tool) => tool.name === "get_schematic_materials"));
+    assert.equal(
+      tools.tools.some((tool) => /schematic.*(?:approve|cancel|undo)|(?:approve|cancel|undo).*schematic/i.test(tool.name)),
+      false,
+    );
+
+    const takeRequest = () => new Promise<Record<string, unknown>>((resolve, reject) => {
+      modSocket.once("message", (data, isBinary) => {
+        if (isBinary) {
+          reject(new Error("Expected a text schematic catalog request"));
+          return;
+        }
+        resolve(JSON.parse(data.toString()) as Record<string, unknown>);
+      });
+    });
+    const invoke = async (
+      name: string,
+      args: Record<string, unknown>,
+      operation: string,
+      result: Record<string, unknown>,
+    ) => {
+      const requestPromise = takeRequest();
+      const toolPromise = client.callTool({ name, arguments: args });
+      const request = await requestPromise;
+      assert.equal(request.type, "schematic_catalog_request");
+      assert.equal(request.operation, operation);
+      modSocket.send(JSON.stringify({
+        protocolVersion: 2,
+        type: "schematic_catalog_response",
+        requestId: request.requestId,
+        operation,
+        page: null,
+        pageSize: null,
+        total: 0,
+        hasMore: false,
+        entries: [],
+        manifest: null,
+        fileName: null,
+        materials: null,
+        error: null,
+        observedAt: new Date().toISOString(),
+        ...result,
+      }));
+      const toolResult = await toolPromise;
+      assert.equal(toolResult.isError, undefined);
+      return toolResult.structuredContent;
+    };
+
+    const listResult = await invoke(
+      "list_schematics",
+      { page: 0, pageSize: 10 },
+      "list",
+      { page: 0, pageSize: 10, total: 0 },
+    );
+    assert.deepEqual(listResult, {
+      operation: "list",
+      page: 0,
+      pageSize: 10,
+      total: 0,
+      hasMore: false,
+      entries: [],
+      manifest: null,
+      fileName: null,
+      materials: null,
+      error: null,
+      observedAt: (listResult as { observedAt: string }).observedAt,
+    });
+
+    const searchResult = await invoke(
+      "search_schematics",
+      { query: "tree", page: 0, pageSize: 5 },
+      "search",
+      { page: 0, pageSize: 5, total: 0 },
+    );
+    assert.equal((searchResult as { operation: string }).operation, "search");
+
+    const infoManifest = {
+      fileName: "tree.schem",
+      format: "sponge_schematic_v3",
+      sizeBytes: 64,
+      sha256: "a".repeat(64),
+      dimensions: { x: 1, y: 1, z: 1 },
+      blockCount: 1,
+      nonAirBlockCount: 1,
+      uniqueBlockTypes: 1,
+      formatVersion: 3,
+      dataVersion: null,
+      blockEntityCount: 0,
+      unlocatedBlockEntityCount: 0,
+      entityCount: 0,
+      status: "ready",
+    };
+    const infoResult = await invoke(
+      "get_schematic_info",
+      { fileName: "tree.schem" },
+      "info",
+      { total: 1, manifest: infoManifest, fileName: "tree.schem" },
+    );
+    assert.deepEqual((infoResult as { manifest: unknown }).manifest, infoManifest);
+
+    const materials = {
+      materials: [{ itemId: "minecraft:oak_planks", required: 1, blocks: "minecraft:oak_planks x1" }],
+      materialCount: 1,
+      materialsOmitted: 0,
+      unknownBlocks: [],
+      unknownBlockCount: 0,
+      unknownBlocksOmitted: 0,
+      needsAttention: [],
+      needsAttentionCount: 0,
+      needsAttentionOmitted: 0,
+      blockEntitiesWithoutPosition: 0,
+      entityCount: 0,
+      inventoryAvailable: false,
+    };
+    const materialsResult = await invoke(
+      "get_schematic_materials",
+      { fileName: "tree.schem" },
+      "materials",
+      { total: 1, fileName: "tree.schem", materials },
+    );
+    assert.deepEqual((materialsResult as { materials: unknown }).materials, materials);
+  } finally {
+    await client.close();
+    await mcpServer.close();
+    modSocket.close();
     await bridge.close();
   }
 });

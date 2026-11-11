@@ -11,6 +11,7 @@ import {
   registrySnapshotRequestSchema,
   questSnapshotRequestSchema,
   recipeSnapshotRequestSchema,
+  schematicCatalogRequestSchema,
   statusRequestSchema,
   worldInfoRequestSchema,
   type MinecraftStatus,
@@ -24,8 +25,14 @@ import {
   type RegistrySnapshot,
   type QuestSnapshot,
   type RecipeSnapshot,
+  type SchematicCatalogResponse,
   type ServerHello,
 } from "./protocol.js";
+
+type SchematicCatalogParameters =
+  | { operation: "list"; page?: number; pageSize?: number }
+  | { operation: "search"; query: string; page?: number; pageSize?: number }
+  | { operation: "info" | "materials"; fileName: string };
 
 type PendingRequest = {
   responseType:
@@ -38,7 +45,8 @@ type PendingRequest = {
     | "player_region_response"
     | "registry_snapshot_response"
     | "quest_snapshot_response"
-    | "recipe_snapshot_response";
+    | "recipe_snapshot_response"
+    | "schematic_catalog_response";
   label: string;
   resolve: (message: BridgeMessage) => void;
   reject: (error: Error) => void;
@@ -386,6 +394,45 @@ export class BridgeState {
         observedAt: message.observedAt,
       };
     }, timeoutMs);
+  }
+
+  requestSchematicCatalog(
+    parameters: SchematicCatalogParameters,
+    timeoutMs = 15_000,
+  ): Promise<Omit<SchematicCatalogResponse, "protocolVersion" | "type" | "requestId">> {
+    const request = schematicCatalogRequestSchema.parse({
+      protocolVersion: PROTOCOL_VERSION,
+      type: "schematic_catalog_request",
+      requestId: randomUUID(),
+      ...parameters,
+      ...(parameters.operation === "list" || parameters.operation === "search"
+        ? { page: parameters.page ?? 0, pageSize: parameters.pageSize ?? 10 }
+        : {}),
+    });
+    return this.request(
+      request,
+      "schematic_catalog_response",
+      "schematic catalog",
+      (message) => {
+        if (message.type !== "schematic_catalog_response") {
+          throw new Error("Unexpected Minecraft schematic catalog response");
+        }
+        return {
+          operation: message.operation,
+          page: message.page,
+          pageSize: message.pageSize,
+          total: message.total,
+          hasMore: message.hasMore,
+          entries: message.entries,
+          manifest: message.manifest,
+          fileName: message.fileName,
+          materials: message.materials,
+          error: message.error,
+          observedAt: message.observedAt,
+        };
+      },
+      timeoutMs,
+    );
   }
 
   private request<T>(

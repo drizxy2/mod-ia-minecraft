@@ -7,6 +7,7 @@ import {
   playerRegionSchema,
   questSnapshotSchema,
   recipeSnapshotSchema,
+  schematicCatalogResponseSchema,
 } from "./bridge/protocol.js";
 import {
   inspectSchematic,
@@ -21,6 +22,8 @@ export function createMcpServer(
     name: "minecraft-ai-bridge",
     version: "0.1.0",
   });
+  const schematicCatalogOutputSchema = schematicCatalogResponseSchema
+    .omit({ protocolVersion: true, type: true, requestId: true }).shape;
 
   server.registerTool(
     "minecraft_status",
@@ -514,6 +517,127 @@ export function createMcpServer(
         }
         return {
           content: [{ type: "text", text: "Schematic preview failed: internal_error" }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_schematics",
+    {
+      title: "List server schematics",
+      description:
+        "Lists a bounded page of schematic files from the active Minecraft server's schematics directory. Read-only; does not load chunks or change the world.",
+      inputSchema: {
+        page: z.number().int().nonnegative().max(1_000_000).default(0),
+        pageSize: z.number().int().positive().max(10).default(10),
+      },
+      outputSchema: schematicCatalogOutputSchema,
+    },
+    async ({ page = 0, pageSize = 10 }) => {
+      try {
+        const result = await bridgeState.requestSchematicCatalog({ operation: "list", page, pageSize });
+        return {
+          content: [{ type: "text", text: JSON.stringify(result) }],
+          structuredContent: result,
+          ...(result.error ? { isError: true } : {}),
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown bridge error";
+        return {
+          content: [{ type: "text", text: `Minecraft schematic list unavailable: ${message}` }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "search_schematics",
+    {
+      title: "Search server schematics",
+      description:
+        "Searches server schematic filenames, metadata terms, and block IDs using all query terms. Returns a bounded page; read-only.",
+      inputSchema: {
+        query: z.string().min(1).max(128),
+        page: z.number().int().nonnegative().max(1_000_000).default(0),
+        pageSize: z.number().int().positive().max(10).default(10),
+      },
+      outputSchema: schematicCatalogOutputSchema,
+    },
+    async ({ query, page = 0, pageSize = 10 }) => {
+      try {
+        const result = await bridgeState.requestSchematicCatalog({
+          operation: "search", query, page, pageSize,
+        });
+        return {
+          content: [{ type: "text", text: JSON.stringify(result) }],
+          structuredContent: result,
+          ...(result.error ? { isError: true } : {}),
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown bridge error";
+        return {
+          content: [{ type: "text", text: `Minecraft schematic search unavailable: ${message}` }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_schematic_info",
+    {
+      title: "Get server schematic information",
+      description:
+        "Returns a bounded manifest for one schematic file on the active Minecraft server. Read-only; excludes metadata author/name fields.",
+      inputSchema: {
+        fileName: z.string().min(1).max(255),
+      },
+      outputSchema: schematicCatalogOutputSchema,
+    },
+    async ({ fileName }) => {
+      try {
+        const result = await bridgeState.requestSchematicCatalog({ operation: "info", fileName });
+        return {
+          content: [{ type: "text", text: JSON.stringify(result) }],
+          structuredContent: result,
+          ...(result.error ? { isError: true } : {}),
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown bridge error";
+        return {
+          content: [{ type: "text", text: `Minecraft schematic info unavailable: ${message}` }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_schematic_materials",
+    {
+      title: "Get server schematic materials",
+      description:
+        "Resolves schematic block types against the active server registries and returns bounded item requirements and Needs attention diagnostics. It does not read player inventory or change the world.",
+      inputSchema: {
+        fileName: z.string().min(1).max(255),
+      },
+      outputSchema: schematicCatalogOutputSchema,
+    },
+    async ({ fileName }) => {
+      try {
+        const result = await bridgeState.requestSchematicCatalog({ operation: "materials", fileName });
+        return {
+          content: [{ type: "text", text: JSON.stringify(result) }],
+          structuredContent: result,
+          ...(result.error ? { isError: true } : {}),
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown bridge error";
+        return {
+          content: [{ type: "text", text: `Minecraft schematic materials unavailable: ${message}` }],
           isError: true,
         };
       }
