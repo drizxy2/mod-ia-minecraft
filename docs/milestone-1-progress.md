@@ -9,7 +9,7 @@ mundos/instâncias fora de `test-environment` estão fora do escopo.
 |---|---|---|
 | A — validar catálogo e transformações | FEITA | `list`, `search`, `info`, `materials` e `materials page` executados no servidor isolado com fixtures Sponge v2, v3 e bloco desconhecido; saída literal em `docs/clean-server-test.md`. Três GameTests cobrem `facing`, `axis` e meia-altura. `npm test`, `npm run build`, `.\gradlew.bat build` e `.\gradlew.bat runGameTestServer` passaram. JAR instalado e de build: `E179B6CB09665AD296A2C6385110A559AD8E71B45A815E89FD2AFD56B3FC1452`. |
 | B — plano sem escrita | FEITA | `build plan` implementado como prévia read-only, com hash SHA-256 de conteúdo/nome/dimensão/origem/rotação/espelho/política, diff por tipo e quantidade, `--replace`, Needs attention e checagens de volume (máximo 4096), altura, borda e chunks carregados. Cinco GameTests cobrem hash, diff, política, limites e conteúdo recusado; runtime no servidor isolado com `--replace` está em `docs/clean-server-test.md`. Nenhum bloco foi escrito. |
-| C — execução server-side | PENDENTE | Implementar configuração server-side desativada por padrão e limites, proposta/aprovação/cancelamento no jogo vinculados ao hash e expiração, revalidação por fatia, execução somente em chunks carregados, diário de estado anterior e undo sem sobrescrever alterações alheias. Incluir interface de proteção; sem claims conhecidos, recusar por padrão ou permitir somente com aviso conforme configuração. Validar em mundo descartável do `test-environment`, incluindo cancelamento, falha parcial e undo. |
+| C — execução server-side | FEITA | `allowSchematicBuild=false`, volume máximo configurável (até 4096), blocos/tick (padrão 16, até 128), proposta/aprovação/cancelamento/status/undo, aprovação de operador no jogo ligada ao hash e expiração de 5 minutos. Revalida todos os destinos e proteções por fatia, nunca força chunks, persiste diário no SavedData e desfaz somente estados ainda esperados. Proteção padrão verifica altura/borda/spawn/permissão; sem claims, recusa por padrão, com opção explícita e aviso. 13 GameTests passaram: cancelamento pendente/ativo, falha parcial, undo, proteção e fases A/B. Gates `npm test` (22/22), `npm run build`, `.\gradlew.bat build` e `.\gradlew.bat runGameTestServer` passaram. No servidor dedicado, com RCON desativado, `schem list`, plano sem escrita e proposta recusada por `schematic_build_disabled` foram registrados em `docs/clean-server-test.md`; o executor foi exercitado no GameTest isolado, sem habilitar escrita dedicada. SHA-256 build/instalado após a última revisão: `519B52583C2BF2D4FFFA757255B35208DF9E2A6F689BD9C9213EFAE96C24E74B`. |
 | D — HUD cliente | PENDENTE | Confirmar APIs NeoForge 21.1.215 de renderização/configuração antes de usar; implementar fantasma com mover/girar/espelhar, hash, conflitos em vermelho, atalhos/configuração e documento de teste manual. Compilar e testar lógica pura; inspeção visual fica para execução manual. |
 | E — ferramentas MCP | PENDENTE | Adicionar list/search/info/materials e depois `propose_schematic_build` e `get_schematic_build_status`, atualizando JSON Schema, Zod, Java, documentação e testes em conjunto. MCP não aprova, cancela nem desfaz. Escrita continua desativada por padrão. |
 
@@ -25,6 +25,22 @@ mundos/instâncias fora de `test-environment` estão fora do escopo.
   aparece como `unavailable`, sem estimativa de itens faltantes.
 - A validação não alterou blocos do mundo.
 
-Próximo passo: iniciar C, pois `npm test`, `npm run build` e
-`.\gradlew.bat build` passaram após B. A execução real com escrita ainda não foi
-validada; B não implementa nem habilita escrita no mundo.
+## Detalhes da validação da Fase C
+
+- NeoForge GameTest Server isolado: 13/13 passaram. Os testes de execução
+  escrevem somente no mundo efêmero `run/gameTestServer` com documento sintético.
+- No servidor dedicado em `test-environment`, o smoke test foi somente leitura:
+  a fixture sintética de uma pedra passou no plano e `build propose` foi
+  recusado com `schematic_build_disabled`. Nenhuma escrita dedicada foi
+  habilitada ou realizada.
+- `allowSchematicBuild=false`, `allowSchematicBuildWithoutClaims=false`,
+  `maxSchematicBuildVolume=4096` e `schematicBuildBlocksPerTick=16` foram
+  observados na configuração server-side. `enable-rcon=false`.
+- Servidor filho PID 26568 terminou normalmente (exit code 0). JAR instalado
+  corresponde ao build pelo hash listado acima.
+- Não há integração de claims conhecida nem foi validado um provider de claims.
+  Também não foram testados HUD, ATM10 ou qualquer mundo fora de
+  `test-environment`.
+
+Próximo passo: começar D somente após os gates da C (já aprovados). E continua
+pendente; o MCP não deve aprovar, cancelar ou desfazer operações.

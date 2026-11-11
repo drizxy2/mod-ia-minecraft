@@ -2,6 +2,7 @@ package com.minecraftaibridge.schematics;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.minecraftaibridge.MinecraftAIBridge;
 import java.util.ArrayList;
@@ -99,26 +100,41 @@ public final class SchematicCommands {
                                                                 })))))
                         )
                         .then(Commands.literal("build")
-                                .then(Commands.literal("plan")
-                                        .then(Commands.argument("file", StringArgumentType.string())
-                                                .then(Commands.argument("x", IntegerArgumentType.integer())
-                                                        .then(Commands.argument("y", IntegerArgumentType.integer())
-                                                                .then(Commands.argument("z", IntegerArgumentType.integer())
-                                                                        .then(Commands.argument("rotation", StringArgumentType.word())
-                                                                                .then(Commands.argument("mirror", StringArgumentType.word())
-                                                                                        .executes(context -> runBuildPlan(context, false))
-                                                                                        .then(Commands.literal("--replace")
-                                                                                                .executes(context -> runBuildPlan(context, true))
-                                                                                        )
-                                                                                )
-                                                                        )
-                                                                )
-                                                        )
+                                .then(Commands.literal("plan").then(buildArguments(false)))
+                                .then(Commands.literal("propose").then(buildArguments(true)))
+                                .then(Commands.literal("approve")
+                                        .then(Commands.argument("id", StringArgumentType.word())
+                                                .executes(SchematicCommands::approveBuild)))
+                                .then(Commands.literal("cancel")
+                                        .then(Commands.argument("id", StringArgumentType.word())
+                                                .executes(SchematicCommands::cancelBuild)))
+                                .then(Commands.literal("status")
+                                        .then(Commands.argument("id", StringArgumentType.word())
+                                                .executes(SchematicCommands::buildStatus)))
+                                .then(Commands.literal("undo")
+                                        .then(Commands.argument("id", StringArgumentType.word())
+                                                .executes(SchematicCommands::undoBuild)))
+                        )
+        );
+    }
+
+    private static RequiredArgumentBuilder<CommandSourceStack, String> buildArguments(boolean proposal) {
+        return Commands.argument("file", StringArgumentType.string())
+                .then(Commands.argument("x", IntegerArgumentType.integer())
+                        .then(Commands.argument("y", IntegerArgumentType.integer())
+                        .then(Commands.argument("z", IntegerArgumentType.integer())
+                                .then(Commands.argument("rotation", StringArgumentType.word())
+                                        .then(Commands.argument("mirror", StringArgumentType.word())
+                                                .executes(context -> runBuildPlan(context, false, proposal))
+                                                .then(Commands.literal("--replace")
+                                                        .executes(context ->
+                                                                runBuildPlan(context, true, proposal))
                                                 )
                                         )
                                 )
                         )
-        );
+                        )
+                );
     }
 
     private static int runCatalog(
@@ -141,7 +157,7 @@ public final class SchematicCommands {
         return submit(source, () -> catalog.readDocument(fileName), result -> response.accept(source, result));
     }
 
-    private static int runBuildPlan(CommandContext<CommandSourceStack> context, boolean replace) {
+    private static int runBuildPlan(CommandContext<CommandSourceStack> context, boolean replace, boolean proposal) {
         CommandSourceStack source = context.getSource();
         String fileName = StringArgumentType.getString(context, "file");
         int x = IntegerArgumentType.getInteger(context, "x");
@@ -175,7 +191,90 @@ public final class SchematicCommands {
                 return;
             }
             sendBuildPlan(commandSource, plan);
+            if (proposal) {
+                if (!plan.preflightPassed()) {
+                    commandSource.sendFailure(Component.literal("Build proposal refused: plan is blocked."));
+                    return;
+                }
+                SchematicBuildService.Result result =
+                        SchematicBuildService.forServer(commandSource.getServer()).propose(plan);
+                sendBuildServiceResult(commandSource, result);
+            }
         });
+    }
+
+    private static int approveBuild(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("Build approval must be issued by an operator in-game."));
+            return 0;
+        }
+        String id = StringArgumentType.getString(context, "id");
+        return sendBuildServiceResult(
+                source,
+                SchematicBuildService.forServer(source.getServer()).approve(player, id)
+        );
+    }
+
+    private static int cancelBuild(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("Build cancellation must be issued by an operator in-game."));
+            return 0;
+        }
+        String id = StringArgumentType.getString(context, "id");
+        return sendBuildServiceResult(
+                source,
+                SchematicBuildService.forServer(source.getServer()).cancel(player, id)
+        );
+    }
+
+    private static int buildStatus(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        String id = StringArgumentType.getString(context, "id");
+        Optional<SchematicBuildService.Status> status =
+                SchematicBuildService.forServer(source.getServer()).status(id);
+        if (status.isEmpty()) {
+            source.sendFailure(Component.literal("Build status not found."));
+            return 0;
+        }
+        SchematicBuildService.Status value = status.get();
+        source.sendSuccess(() -> Component.literal(
+                "Build id=" + value.id()
+                        + " state=" + value.state()
+                        + " hash=sha256:" + value.hash()
+                        + " applied=" + value.applied() + "/" + value.total()
+                        + " undo_restored=" + value.undoRestored()
+                        + " undo_skipped=" + value.undoSkipped()
+                        + (value.expiresAtTick() > 0 ? " expires_at_tick=" + value.expiresAtTick() : "")
+                        + (value.detail().isEmpty() ? "" : " detail=" + value.detail())
+        ), false);
+        return 1;
+    }
+
+    private static int undoBuild(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("Build undo must be issued by an operator in-game."));
+            return 0;
+        }
+        String id = StringArgumentType.getString(context, "id");
+        return sendBuildServiceResult(
+                source,
+                SchematicBuildService.forServer(source.getServer()).undo(player, id)
+        );
+    }
+
+    private static int sendBuildServiceResult(CommandSourceStack source, SchematicBuildService.Result result) {
+        if (result.success()) {
+            source.sendSuccess(() -> Component.literal(result.message()), false);
+            return 1;
+        }
+        source.sendFailure(Component.literal("Schematic build refused: " + result.message()));
+        return 0;
     }
 
     private static SchematicTransform.Rotation parseRotation(String value) {

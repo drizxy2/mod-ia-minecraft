@@ -124,6 +124,21 @@ public final class SchematicBuildPlannerGameTests {
         helper.assertTrue(replacement.replacementDetails().getFirst().contains("Will destroy minecraft:dirt"),
                 "The replacement preview must name the destroyed block.");
         helper.assertTrue(replacement.changes().size() == 1, "The replacement must be retained for later phases.");
+
+        world.states.put(target, Blocks.CHEST.defaultBlockState());
+        SchematicBuildPlan blockEntityTarget = SchematicBuildPlanner.create(
+                document, blocks, world, origin,
+                SchematicTransform.Rotation.NONE, SchematicTransform.Mirror.NONE, true
+        );
+        world.states.put(target, Blocks.WATER.defaultBlockState());
+        SchematicBuildPlan liquidTarget = SchematicBuildPlanner.create(
+                document, blocks, world, origin,
+                SchematicTransform.Rotation.NONE, SchematicTransform.Mirror.NONE, true
+        );
+        helper.assertTrue(blockEntityTarget.needsAttentionCount() == 1,
+                "A destination block entity must be refused even with replacement enabled.");
+        helper.assertTrue(liquidTarget.needsAttentionCount() == 1,
+                "A destination liquid must be refused even with replacement enabled.");
         helper.succeed();
     }
 

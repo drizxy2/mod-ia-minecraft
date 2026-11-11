@@ -15,9 +15,12 @@ incluindo drops e comportamento de blocos multibloco como camas. Antes da
 chamada, a IA deve apresentar alvo e efeito e aguardar confirmação explícita do
 usuário no chat; o servidor não consegue verificar essa confirmação. O servidor
 revalida jogador, dimensão, alcance, chunk carregado e bloco esperado. Isso não
-movimenta o jogador nem permite colocar ou definir blocos. A configuração
-SERVER `allowBreakBlock` é `false` por padrão; quando desativada, o mod rejeita
-a chamada com `writes_disabled`.
+movimenta o jogador. A única construção é por um plano de schematic aprovado
+por operador dentro do jogo, com hash, limites e undo protegido; a configuração
+SERVER `allowSchematicBuild` é `false` por padrão e, sem integração de claims,
+a escrita é recusada por padrão. O MCP não pode aprovar, cancelar ou desfazer
+essas operações. A configuração SERVER `allowBreakBlock` também é `false` por
+padrão; quando desativada, o mod rejeita a chamada com `writes_disabled`.
 
 Ao iniciar no cliente físico, o mod cria `<diretório da instância>/schematics`;
 no mundo integrado o MCP descobre essa pasta pela ponte local autenticada.

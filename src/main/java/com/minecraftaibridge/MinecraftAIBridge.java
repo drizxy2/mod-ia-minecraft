@@ -2,6 +2,7 @@ package com.minecraftaibridge;
 
 import com.minecraftaibridge.bridge.MinecraftBridgeClient;
 import com.minecraftaibridge.schematics.SchematicCommands;
+import com.minecraftaibridge.schematics.SchematicBuildService;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.bus.api.IEventBus;
@@ -39,12 +40,14 @@ public final class MinecraftAIBridge {
 
     private void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
+        SchematicBuildService.tickServer(server);
         if (bridgeClient != null && server.getTickCount() % 20 == 0) {
             bridgeClient.updateStatus(server);
         }
     }
 
     private void onServerStopping(ServerStoppingEvent event) {
+        SchematicBuildService.stopServer(event.getServer());
         if (bridgeClient != null) {
             bridgeClient.close();
             bridgeClient = null;

@@ -60,12 +60,23 @@ recusa conteúdo `Needs attention`, altura/borda inválida e chunks não
 carregados, sem forçar carregamento. O hash SHA-256 liga conteúdo, dimensão,
 origem, transformação e política. A prévia não escreve no mundo.
 
+`build propose` recebe os mesmos argumentos e cria uma proposta com ID e hash.
+`build approve <id>`, `build cancel <id>` e `build undo <id>` exigem um
+operador dentro do jogo; `build status <id>` é somente leitura. A configuração
+server-side `allowSchematicBuild` começa em `false`. Sem integração de claims,
+a aprovação também é recusada por padrão; `allowSchematicBuildWithoutClaims`
+precisa ser ativada explicitamente e registra um aviso. O limite padrão é
+4096 blocos por schematic e 16 blocos por tick (máximo configurável: 128).
+O executor revalida o estado, chunks carregados e proteções; undo não restaura
+posições alteradas desde a construção.
+
 `runServer` usa um diretório de execução de desenvolvimento e pode exigir
 aceitação da EULA. Não automatize aceite para uma instalação de produção.
 
-`runGameTestServer` executa os testes reais de `BlockState` e do plano de
-schematic em NeoForge; sua configuração usa `run/gameTestServer` e porta
-efêmera para não interferir no servidor limpo que pode estar ativo em
+`runGameTestServer` executa os testes reais de `BlockState`, planejamento e
+execução de schematic em um mundo efêmero NeoForge, incluindo cancelamento,
+falha parcial, proteção e undo; sua configuração usa `run/gameTestServer` e
+porta efêmera para não interferir no servidor limpo que pode estar ativo em
 `test-environment`.
 
 ## Ciclo rápido e compatibilidade
@@ -83,7 +94,8 @@ efêmera para não interferir no servidor limpo que pode estar ativo em
   instalado após a cópia.
 - Execute testes automatizados sempre. Para alterações de carregamento,
   lifecycle, rede ou estado do jogo, faça também smoke test in-game na cópia
-  limpa quando estiver pronta.
+  limpa quando estiver pronta. O runtime dedicado validado para C permaneceu
+  somente leitura; nenhuma escrita dedicada foi habilitada.
 - `inspect_schematic` suporta `.litematic`, `.schematic`, `.schem` e `.nbt` com
   limites de tamanho, volume e saída. Validar o parser com fixtures offline;
   não é necessário iniciar um servidor para a prévia somente leitura. IDs do

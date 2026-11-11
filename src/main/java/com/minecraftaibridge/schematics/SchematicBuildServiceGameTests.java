@@ -1,0 +1,225 @@
+package com.minecraftaibridge.schematics;
+
+import com.minecraftaibridge.MinecraftAIBridge;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(MinecraftAIBridge.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class SchematicBuildServiceGameTests {
+    private SchematicBuildServiceGameTests() {
+    }
+
+    @GameTest(template = "empty")
+    public static void cancelsUnapprovedProposalWithoutWriting(GameTestHelper helper) {
+        ServerPlayer operator = operator(helper);
+        BlockPos origin = targetOrigin(helper);
+        SchematicBuildPlan plan = createPlan(helper, origin, 1);
+        SchematicBuildService service = service(helper, 4);
+
+        SchematicBuildService.Result proposed = service.propose(plan);
+        String id = proposalId(proposed.message());
+        SchematicBuildService.Result cancelled = service.cancel(operator, id);
+        service.tick();
+
+        helper.assertTrue(proposed.success(), "The safe test plan should be proposed.");
+        helper.assertTrue(cancelled.success(), "An operator should cancel a pending proposal.");
+        helper.assertTrue(helper.getLevel().getBlockState(origin).isAir(),
+                "Canceling a proposal must not modify the destination.");
+        helper.assertTrue(service.status(id).orElseThrow().state().equals("CANCELLED"),
+                "The canceled proposal must remain visible in status.");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void cancelsActiveBuildAtTheNextTickBoundary(GameTestHelper helper) {
+        ServerPlayer operator = operator(helper);
+        BlockPos origin = targetOrigin(helper);
+        SchematicBuildPlan plan = createPlan(helper, origin, 2);
+        SchematicBuildService service = service(helper, 1);
+        String id = approve(service, operator, plan);
+
+        service.tick();
+        SchematicBuildService.Result cancelled = service.cancel(operator, id);
+        service.tick();
+
+        helper.assertTrue(cancelled.success(), "An operator should be able to cancel a running build.");
+        helper.assertTrue(helper.getLevel().getBlockState(origin).is(Blocks.STONE),
+                "The first tick slice should remain recorded after cancellation.");
+        helper.assertTrue(helper.getLevel().getBlockState(origin.offset(1, 0, 0)).isAir(),
+                "Cancellation must stop later slices.");
+        SchematicBuildService.Status status = service.status(id).orElseThrow();
+        helper.assertTrue(status.state().equals("PARTIAL") && status.applied() == 1,
+                "Active cancellation must report its exact partial result.");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void refusesMissingClaimsIntegrationUnlessExplicitlyAllowed(GameTestHelper helper) {
+        ServerPlayer operator = operator(helper);
+        BlockPos position = helper.absolutePos(new BlockPos(1, 8, 1));
+        SchematicBuildProtection protection = SchematicBuildProtection.createDefault();
+
+        SchematicBuildProtection.Result denied = protection.check(operator, helper.getLevel(), position, false);
+        SchematicBuildProtection.Result explicitlyAllowed =
+                protection.check(operator, helper.getLevel(), position, true);
+
+        helper.assertTrue(!denied.allowed() && denied.reason().equals("claims_integration_unavailable"),
+                "The default policy must deny writes when no claims integration is available.");
+        helper.assertTrue(explicitlyAllowed.allowed(),
+                "The explicit allow-without-claims setting must be honored.");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void stopsAfterMidExecutionStateChange(GameTestHelper helper) {
+        ServerPlayer operator = helper.makeMockServerPlayerInLevel();
+        BlockPos origin = targetOrigin(helper);
+        SchematicBuildPlan plan = createPlan(helper, origin, 2);
+        SchematicBuildService service = service(helper, 1);
+        String id = approve(service, operator, plan);
+
+        service.tick();
+        helper.getLevel().setBlock(origin.offset(1, 0, 0), Blocks.DIRT.defaultBlockState(), 3);
+        service.tick();
+
+        helper.assertTrue(helper.getLevel().getBlockState(origin).is(Blocks.STONE),
+                "The first slice should have applied before the injected mid-run conflict.");
+        helper.assertTrue(helper.getLevel().getBlockState(origin.offset(1, 0, 0)).is(Blocks.DIRT),
+                "The conflicting second position must remain untouched.");
+        SchematicBuildService.Status status = service.status(id).orElseThrow();
+        helper.assertTrue(status.state().equals("PARTIAL") && status.applied() == 1,
+                "A state change must stop later slices and report the exact partial count.");
+
+        SchematicBuildService.Result undo = service.undo(operator, id);
+        service.tick();
+        helper.assertTrue(undo.success(), "A partially applied build should be undoable.");
+        helper.assertTrue(helper.getLevel().getBlockState(origin).isAir(),
+                "Undo should restore the block applied before the failure.");
+        helper.assertTrue(helper.getLevel().getBlockState(origin.offset(1, 0, 0)).is(Blocks.DIRT),
+                "Undo must preserve the conflicting foreign state.");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void undoRestoresOnlyPositionsStillInTheAppliedState(GameTestHelper helper) {
+        ServerPlayer operator = helper.makeMockServerPlayerInLevel();
+        BlockPos origin = targetOrigin(helper);
+        SchematicBuildPlan plan = createPlan(helper, origin, 2);
+        SchematicBuildService service = service(helper, 2);
+        String id = approve(service, operator, plan);
+
+        service.tick();
+        helper.getLevel().setBlock(origin, Blocks.DIRT.defaultBlockState(), 3);
+        SchematicBuildService.Result undo = service.undo(operator, id);
+        service.tick();
+
+        helper.assertTrue(undo.success(), "Undo should start for a completed build.");
+        helper.assertTrue(helper.getLevel().getBlockState(origin).is(Blocks.DIRT),
+                "Undo must preserve a position changed by another actor.");
+        helper.assertTrue(helper.getLevel().getBlockState(origin.offset(1, 0, 0)).isAir(),
+                "Undo must restore an unchanged position to air.");
+        SchematicBuildService.Status status = service.status(id).orElseThrow();
+        helper.assertTrue(status.state().equals("UNDO_PARTIAL")
+                        && status.undoRestored() == 1 && status.undoSkipped() == 1,
+                "Undo must restore the unchanged position and preserve the foreign change.");
+        helper.succeed();
+    }
+
+    private static SchematicBuildService service(GameTestHelper helper, int blocksPerTick) {
+        MinecraftServer server = helper.getLevel().getServer();
+        Supplier<SchematicBuildService.Settings> settings =
+                () -> new SchematicBuildService.Settings(true, 4096, blocksPerTick, false);
+        SchematicBuildProtection protection = (player, level, position, allowWithoutClaims) ->
+                SchematicBuildProtection.Result.allow();
+        return new SchematicBuildService(server, settings, protection, SchematicBuildJournal.get(server));
+    }
+
+    private static ServerPlayer operator(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        helper.getLevel().getServer().getPlayerList().op(player.getGameProfile());
+        return player;
+    }
+
+    private static String approve(
+            SchematicBuildService service,
+            ServerPlayer operator,
+            SchematicBuildPlan plan
+    ) {
+        SchematicBuildService.Result proposed = service.propose(plan);
+        if (!proposed.success()) {
+            throw new IllegalStateException("Test proposal failed: " + proposed.message());
+        }
+        String id = proposalId(proposed.message());
+        SchematicBuildService.Result approved = service.approve(operator, id);
+        if (!approved.success()) {
+            throw new IllegalStateException("Test approval failed: " + approved.message());
+        }
+        return id;
+    }
+
+    private static SchematicBuildPlan createPlan(GameTestHelper helper, BlockPos origin, int width) {
+        Registry<Block> blocks = helper.getLevel().registryAccess().registryOrThrow(Registries.BLOCK);
+        List<SchematicDocument.PaletteEntry> palette = List.of(
+                new SchematicDocument.PaletteEntry("minecraft:stone", Map.of())
+        );
+        int[] paletteIndices = new int[width];
+        SchematicDocument document = new SchematicDocument(
+                "build-service-test.schem",
+                3,
+                3955,
+                new SchematicDocument.Dimensions(width, 1, 1),
+                palette,
+                paletteIndices,
+                new int[]{width},
+                new BitSet(),
+                0,
+                0,
+                0,
+                width,
+                "build-service-test",
+                null,
+                Map.of("minecraft:stone", width),
+                "a".repeat(64)
+        );
+        return SchematicBuildPlanner.create(
+                document,
+                blocks,
+                SchematicBuildPlanner.worldView(helper.getLevel()),
+                new SchematicTransform.Position(origin.getX(), origin.getY(), origin.getZ()),
+                SchematicTransform.Rotation.NONE,
+                SchematicTransform.Mirror.NONE,
+                false
+        );
+    }
+
+    private static BlockPos targetOrigin(GameTestHelper helper) {
+        BlockPos origin = helper.absolutePos(new BlockPos(1, 8, 1));
+        helper.getLevel().setBlock(origin, Blocks.AIR.defaultBlockState(), 3);
+        helper.getLevel().setBlock(origin.offset(1, 0, 0), Blocks.AIR.defaultBlockState(), 3);
+        return origin;
+    }
+
+    private static String proposalId(String message) {
+        int idStart = message.indexOf("id=") + 3;
+        int idEnd = message.indexOf(' ', idStart);
+        if (idStart < 3 || idEnd < 0) {
+            throw new IllegalStateException("Proposal response did not contain an operation ID.");
+        }
+        return message.substring(idStart, idEnd);
+    }
+}

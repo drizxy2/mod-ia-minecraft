@@ -47,10 +47,10 @@ do mundo e executa apenas ações permitidas e confirmadas.
 **Ainda não implementado:** entidade ou controle de NPC, inventário de
 containers/redes, inspeção abrangente de blocos/regiões, outras ações além de
 quebrar um bloco por chamada,
-coleta, crafting, farms, construções, descoberta de conteúdo de outros mods para contexto da IA,
+coleta, crafting, farms e construções avançadas, descoberta de conteúdo de outros mods para contexto da IA,
 integração com KubeJS/CraftTweaker, integração com AE2/Refined Storage,
 planejamento de progressão, contexto persistente do agente, modos consulta/
-agente, aplicação de schematics ao mundo e execução sem jogador em single-player.
+agente e execução de schematics sem jogador em single-player.
 
 ### Modos de operação e contexto persistente — requisito futuro
 
@@ -310,27 +310,36 @@ A busca exige que cada palavra corresponda a algum nome ou metadado indexado,
 sem diferenciar maiúsculas de minúsculas. Nomes de arquivo com espaços devem
 ser colocados entre aspas em `info` e `materials`.
 Transformações de coordenadas são puras e independentes do Minecraft; a
-transformação de estados usa a API de `BlockState`, mas nenhuma transformação
-aplica blocos. `.schematic`, `.litematic` e `.nbt` continuam apenas no leitor de
-prévia TypeScript e aparecem como não suportados no catálogo Java.
+transformação de estados usa a API de `BlockState`. `.schematic`, `.litematic`
+e `.nbt` continuam apenas no leitor de prévia TypeScript e aparecem como não
+suportados no catálogo Java.
 
 O parser Java limita arquivos a 16 MiB, NBT descomprimido a 64 MiB, volume a
 1.000.000 blocos, paleta a 65.536 entradas, profundidade NBT a 64 e nós NBT a
 1.000.000. Caminhos fora da pasta e links simbólicos de arquivos são recusados.
 Os testes Java usam fixtures sintéticas Sponge v2/v3 e não escrevem em mundos.
 
+`/minecraftaibridge build plan` produz prévia sem escrita; `build propose`,
+`build approve <id>`, `build cancel <id>`, `build status <id>` e `build undo
+<id>` implementam a construção controlada da Fase C. A aprovação é de operador
+dentro do jogo, ligada ao hash, e nenhuma ferramenta MCP pode aprovar,
+cancelar ou desfazer. A configuração server-side `allowSchematicBuild` é
+`false` por padrão. O executor revalida estados e proteções, usa apenas chunks
+carregados, distribui escrita em ticks e persiste o diário necessário para
+desfazer sem sobrescrever estados alterados. Sem claims conhecidos, a
+construção é recusada por padrão; permitir sem claims exige configuração
+explícita e gera aviso. A HUD cliente e as ferramentas MCP específicas de
+schematic permanecem pendentes.
+
 Ao iniciar o mod no cliente físico, ele cria
 `<diretório da instância>/schematics` se a pasta não existir. O servidor MCP
 continua lendo arquivos localmente; no mundo integrado, o mod anuncia esse
 caminho pela ponte local autenticada e o MCP o usa sem configuração manual.
 `MINECRAFT_SCHEMATICS_DIR` continua como override. Um servidor dedicado não
-anuncia nem cria a pasta do cliente. A criação não carrega nem aplica a
-schematic ao mundo.
+anuncia nem cria a pasta do cliente.
 
-Download externo e aplicação no mundo continuam não implementados. Qualquer
-aplicação futura exige validação contra o registro do servidor, prévia e
-confirmação explícitas, fila da thread do servidor, lotes limitados, permissões,
-cancelamento e estratégia de restauração.
+Download externo, HUD de posicionamento e execução sem jogador continuam não
+implementados.
 
 Sequência sugerida:
 
@@ -511,6 +520,15 @@ retornam erro, nunca valores simulados.
   servidor foi deixado ativo. Dois fixtures sintéticos foram criados somente em
   `test-environment`; nenhum schematic pessoal foi copiado e ATM10 não foi
   iniciado ou alterado.
+- Milestone 1, Fase C: 13/13 GameTests passaram, cobrindo proposta, aprovação,
+  cancelamento pendente/ativo, falha parcial, proteção sem claims e undo seguro.
+  `npm test` (22/22), `npm run build` e `.\gradlew.bat build` passaram. O
+  servidor limpo iniciou como processo filho com streams redirecionados e
+  `enable-rcon=false`; listagem e prévias foram lidas, e a proposta sintética
+  válida foi recusada por `allowSchematicBuild=false`. Nenhum bloco foi escrito
+  no servidor dedicado. O JAR build/instalado tem SHA-256
+  `E0A1FC2AD62C34AE49A5DF849C925D78BB85A8E880E9067A4E648D0FDF9133BB`.
+  Não há provider de claims registrado ou testado.
 - Fluxo anterior de proposta/aprovação: validação MCP e build passaram antes
   da substituição pelo protocolo v2. Nenhum desses resultados deve ser usado
   como evidência para a ferramenta atual `break_block`.
@@ -705,7 +723,7 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 11 | Consultar progresso de quests FTB sem escrita e receitas efetivas do servidor | Contratos e implementações read-only concluídos; validação runtime ATM10 pendente |
 | 12 | UI no cliente MCP (ex.: VS Code/Claude); sem suporte, oferecer ações/informações em texto e perguntar se abre o navegador | Planejada |
 | 13 | Validar coexistência com ATM10 e outros conjuntos representativos | Fase final; pendente |
-| 14 | Milestone 1: construção por schematic | Próxima etapa; ainda não implementada; desenho de autorização única em `docs/schematic-construction-design.md` |
+| 14 | Milestone 1: construção por schematic | Fases A–C implementadas; configuração de escrita desativada por padrão; HUD e ferramentas MCP de schematic pendentes em `docs/milestone-1-progress.md` |
 
 
 ### Etapa 4 concluída: inspeção de um bloco

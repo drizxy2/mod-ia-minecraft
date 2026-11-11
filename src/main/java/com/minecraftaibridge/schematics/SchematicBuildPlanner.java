@@ -189,6 +189,22 @@ public final class SchematicBuildPlanner {
             }
 
             BlockState previous = world.getBlockState(destination);
+            if (previous.hasBlockEntity()) {
+                needsAttentionCount += addDiagnostic(
+                        needsAttention,
+                        "Needs attention: destination " + position(destination)
+                                + " contains a block entity and cannot be replaced."
+                );
+                continue;
+            }
+            if (!previous.getFluidState().isEmpty()) {
+                needsAttentionCount += addDiagnostic(
+                        needsAttention,
+                        "Needs attention: destination " + position(destination)
+                                + " contains a liquid and cannot be replaced."
+                );
+                continue;
+            }
             if (previous.isAir()) {
                 newBlocks.merge(blockId(blockRegistry, desired), 1, Integer::sum);
                 changes.add(new SchematicBuildPlan.Change(destination.immutable(), previous, desired));

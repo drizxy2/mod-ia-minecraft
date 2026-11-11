@@ -1,10 +1,8 @@
 # Milestone 1: construção por schematic
 
 Este documento acompanha a construção por schematic, cuja autoridade é o
-servidor. A Fase A validou o catálogo e as transformações; a Fase B adiciona
-somente prévia, sem escrita. Execução server-side, HUD e ferramentas MCP
-continuam condicionadas aos gates das fases seguintes. O formato inicial é
-Sponge `.schem` v2/v3.
+servidor. As Fases A, B e C estão implementadas; HUD cliente e ferramentas MCP
+continuam pendentes. O formato inicial é Sponge `.schem` v2/v3.
 
 ## Base existente do catálogo
 
@@ -17,14 +15,15 @@ As evidências atuais de runtime estão em `docs/clean-server-test.md`.
 | Transformações de coordenadas e estados | `src/main/java/com/minecraftaibridge/schematics/SchematicTransform.java`, `src/main/java/com/minecraftaibridge/schematics/SchematicBlockStateTransform.java` (`ceef7df`) | GameTest NeoForge: 3 testes passaram para facing/espelho, axis e meia-altura | Manter as GameTests e ampliar cobertura se novas semânticas forem introduzidas |
 | Validação no registro e relatório de materiais | `SchematicCommands`; diagnóstico `Needs attention` | Console do servidor isolado confirma materiais v2/v3 e recusa integral do bloco desconhecido; líquidos e block entities aparecem como `Needs attention` | Preservar a recusa integral diante de IDs desconhecidos e a saída paginada |
 | Comandos de operador somente leitura | `src/main/java/com/minecraftaibridge/schematics/SchematicCommands.java` (`ceef7df`): `list`, `search`, `info`, `materials`, `materials page`; nível de permissão 2 | `list`, `search`, `info` executados pelo console; `materials` para fixtures v2/v3 e desconhecida, e `materials page` para bloco desconhecido, executados como jogador | Nenhuma pendência de validação runtime identificada para os comandos de catálogo |
-| Plano sem escrita | `SchematicBuildPlanner`, `SchematicBuildPlan` e `SchematicCommands`; `build plan ... [--replace]` | Cinco GameTests e prévia runtime de schematic conhecida e desconhecida; conflito de neve e lista de destruição confirmados com `--replace` | Prosseguir para C somente após manter todos os gates de build/teste; a execução continua desabilitada/não implementada |
-| Testes | Testes unitários em `src/test/java/com/minecraftaibridge/schematics/SchematicParserTest.java`, `SchematicTransformTest.java`; GameTests em `SchematicBlockStateTransformGameTests.java` e `SchematicBuildPlannerGameTests.java`; estrutura vazia em `src/main/resources/data/minecraftaibridge/structure/empty.nbt` | Oito GameTests passaram em NeoForge 21.1.215; execução JUnit vanilla sem loader NeoForge falha porque `LoadingModList` não está inicializado | Preservar GameTest Server isolado para validar estados Minecraft reais; não substituir por bootstrap vanilla incompleto |
+| Plano sem escrita | `SchematicBuildPlanner`, `SchematicBuildPlan` e `SchematicCommands`; `build plan ... [--replace]` | Cinco GameTests e prévia runtime de schematics conhecida/desconhecida; conflito de neve e lista de destruição confirmados com `--replace` | Preservar as verificações de estado, altura, borda e chunks |
+| Execução server-side | `SchematicBuildService`, `SchematicBuildJournal`, `SchematicBuildProtection`, `BridgeConfig` | 13 GameTests passaram; servidor dedicado confirmou proposta recusada com a escrita desativada. Diário SavedData registra estado anterior e progresso | Nenhuma integração de claims está registrada; escrita dedicada e compatibilidade com claims permanecem não verificadas |
+| Testes | Testes unitários em `src/test/java/com/minecraftaibridge/schematics/SchematicParserTest.java`, `SchematicTransformTest.java`; GameTests em `SchematicBlockStateTransformGameTests.java`, `SchematicBuildPlannerGameTests.java` e `SchematicBuildServiceGameTests.java` | 13 GameTests passaram em NeoForge 21.1.215. O runtime dedicado foi somente leitura; a execução sintética ocorreu em `run/gameTestServer` | Preservar o GameTest Server isolado; não substituir por bootstrap vanilla incompleto |
 
-O procedimento de teste e os nomes das fixtures estão em
-`docs/clean-server-test.md`; as evidências de execução desta sessão também
-estão registradas lá. Nenhum comando validado alterou o mundo.
+O procedimento de teste e as saídas literais estão em
+`docs/clean-server-test.md`. O servidor dedicado permaneceu sem escrita; os
+blocos de teste só foram alterados no mundo efêmero do GameTest Server.
 
-## Read-only preflight requirements
+## Prévia e preflight
 
 O futuro construtor deve consumir o documento Sponge v2/v3 do catálogo Java e
 resolver cada estado não-ar através do registro ativo do servidor. Deve recusar
@@ -53,48 +52,47 @@ explícita. O hash v1 é SHA-256 de uma serialização canônica versionada com:
 - rotação e espelhamento;
 - política `air_only` ou `replace_non_air`.
 
-Na Fase C, `build propose`, `build approve <id>`, `build cancel <id>` e
-`build undo <id>` serão comandos de operador. A proposta referencia o hash
-recalculado pelo servidor; um operador deve aprovar o ID dentro do jogo depois
-de conferir esse hash e o resumo. A aprovação é de uso único, expira e não
-pode vir de uma solicitação MCP nem ser inferida do texto do chat. A
-configuração server-side `allowSchematicBuild` permanece desativada por padrão;
-desativada, proposta/aprovação e execução são recusadas. MCP poderá solicitar
-proposta e ler status, mas nunca aprovar, cancelar ou desfazer.
+## Aprovação, execução e desfazer (Fase C)
 
-Antes da primeira escrita, o servidor precisa verificar todo o volume de
-destino: altura/limites de coordenadas, chunks carregados, estados presentes no
-registro, política de conflito e permissão de colocação. Nunca deve forçar o
-carregamento de chunks. As verificações de permissão precisam usar hooks/APIs
-públicas confirmadas para os sistemas de claims/proteção ativos e falhar de
-forma fechada quando não for possível comprovar a proteção; escritas diretas
-de estado não podem contornar esses sistemas. Revalidar estado do alvo, chunk
-e permissão imediatamente antes da primeira escrita e a cada fatia de ticks,
-na thread do servidor lógico.
+`/minecraftaibridge build propose <arquivo> <x> <y> <z> <rotação> <espelho>`
+usa o mesmo `--replace` explícito do plano e cria uma proposta imutável. O
+servidor retorna ID e hash completo; `build approve <id>` só aceita um jogador
+operador dentro do jogo, grava a aprovação ligada ao hash e expira após 6000
+ticks (5 minutos). `build cancel <id>`, `build status <id>` e `build undo <id>`
+completam os comandos. Aprovação, cancelamento e undo não são chamadas MCP.
 
-A execução é serializada e distribuída entre ticks, com limites rígidos de
-blocos e tempo por tick. Persistir um diário write-ahead antes da primeira
-alteração e registrar, para cada posição, estado anterior, estado pretendido e
-resultado aplicado. Cancelamento ou falha interrompe as escritas seguintes e
-informa o resultado parcial exato; não alegar atomicidade nem repetir
-automaticamente.
+A configuração server-side `allowSchematicBuild` é `false` por padrão. O
+limite configurável `maxSchematicBuildVolume` inicia em 4096; `schematicBuildBlocksPerTick`
+inicia em 16 e aceita até 128. O histórico persistente aceita até 50 operações
+e recusa novas propostas quando cheio, sem apagar diários antigos. Sem provider
+de claims, `allowSchematicBuildWithoutClaims` também é `false`; ativá-lo
+explicitamente permite prosseguir com aviso no log. Nenhum provider de claims
+está registrado ou validado neste projeto.
 
-Desfazer é uma operação separada, referenciada pelo ID da operação. Para cada
-posição registrada, restaurar o estado anterior somente se
-o estado atual ainda for igual ao aplicado pela operação e o chunk já estiver
-carregado. Conflitos, chunks descarregados ou verificações de proteção negadas
-permanecem intocados e são informados. Nunca sobrescrever alterações
-intermediárias de jogador/mod em nome do rollback. O desfazer também exige a
-autorização normal do servidor e preserva as mesmas verificações de permissão.
+Antes da aprovação, antes da primeira escrita e a cada fatia, o servidor
+revalida os estados de todos os destinos, dimensões, chunks carregados, borda,
+proteção de spawn, permissão do jogador e provider de claims. Antes de cada
+bloco, verifica novamente chunk, estado e proteção. Nunca força carregamento
+de chunks. Blocos com entidade ou fluido no destino também são `Needs
+attention`, inclusive com `--replace`.
 
-## Reescrita mínima futura da regra
+A execução serializada só chama `ServerLevel.setBlock` no executor dedicado,
+em fatias limitadas e no thread do servidor. O `SavedData` registra hash,
+destinos, estados anterior/pretendido, progresso e estados de undo antes de
+alterações; em desligamento inesperado, a operação é marcada interrompida e
+não é repetida automaticamente. Cancelamento ou falha interrompe as escritas
+seguintes e registra o resultado parcial.
 
-`docs/architecture.md:74` diz atualmente: “o mod não autentica a confirmação
-na conversa e não permite colocar blocos ou definir estados.” Esta regra não é
-alterada por este projeto ou milestone.
+`build undo <id>` só restaura cada bloco se o estado atual ainda for igual ao
+estado aplicado e o chunk estiver carregado, além de repetir as proteções.
+Conflitos, chunks descarregados ou proteção negada ficam intocados e contam
+como posições não restauradas. Não há atomicidade e alterações de jogadores
+ou mods não são sobrescritas.
 
-Se a operação futura for aprovada para implementação, a menor substituição
-proposta é:
+## Regra de arquitetura
+
+`docs/architecture.md` será atualizado em commit separado para a exceção
+estrita do executor aprovado. A substituição autorizada é:
 
 > O mod não autentica confirmações em conversa e não permite colocar blocos ou
 > definir estados arbitrariamente. A única exceção é `apply_schematic_plan`,
@@ -105,5 +103,4 @@ proposta é:
 > sobrescrever alterações concorrentes. Nenhuma chamada externa pode invocar
 > `setBlock` fora desse executor.
 
-Este texto é somente uma proposta; `docs/architecture.md` e a implementação
-permanecem inalterados.
+O registro da exceção permanece separado do commit de implementação C.

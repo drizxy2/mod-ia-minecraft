@@ -348,3 +348,62 @@ seria destruída.
 [12:54:57] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:chest[facing=north,type=single,waterlogged=false] at 1,0,1 (block_entity).
 [12:54:57] [Server thread/INFO] [minecraft/MinecraftServer]: Will destroy minecraft:snow at 1,64,0 and place minecraft:stone.
 ```
+
+### Fase C — proposta e escrita desativada por padrão
+
+Servidor filho PID `26568`, Java 21.0.12.1, NeoForge 21.1.215; stdin/stdout/
+stderr redirecionados; `enable-rcon=false`; encerrou graciosamente com exit
+code `0`. O JAR build e instalado em `mods` tem SHA-256
+`E0A1FC2AD62C34AE49A5DF849C925D78BB85A8E880E9067A4E648D0FDF9133BB`.
+O servidor carregou o mod e registrou `Done`. A configuração server-side
+observada foi `allowSchematicBuild=false`,
+`allowSchematicBuildWithoutClaims=false`, volume `4096` e `16` blocos/tick.
+
+A saída literal dos comandos enviados em sequência:
+
+```text
+--- /minecraftaibridge schem list ---
+[13:17:54] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[13:17:54] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-fixture.schem format=sponge_schematic_v2 size_bytes=285 sha256=3bd9df471d21a7b903a380640cdd8820cce0914b997e788b1b624875745e6781 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[13:17:54] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-unknown.schem format=sponge_schematic_v2 size_bytes=179 sha256=eadf6e12735f7c0d9dc17cf4e5e857565d45b830c885c5503e9ef5b6d7bd4e96 dimensions=1x1x1 blocks=1 non_air=1 types=1 status=ready
+[13:17:54] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-v3.schem format=sponge_schematic_v3 size_bytes=287 sha256=89e09a474d6da382c76d0b5500dc105b70134d49809546c67ebf402542342fa2 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[13:17:54] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic files: 3
+--- /minecraftaibridge build plan schematic-catalog-unknown.schem 0 64 0 none none ---
+[13:18:17] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[13:18:17] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic build plan preview; no blocks were changed.
+[13:18:17] [Server thread/INFO] [minecraft/MinecraftServer]: Plan hash=sha256:af58815e1a62b8cba2c2ee1661cd04c628832a8e0a3abeb975371b8accf3e860 file=schematic-catalog-unknown.schem dimension=minecraft:overworld origin=0,64,0
+[13:18:17] [Server thread/INFO] [minecraft/MinecraftServer]: Transform rotation=none mirror=none policy=air_only size=1x1x1 volume=1
+[13:18:17] [Server thread/INFO] [minecraft/MinecraftServer]: Preflight=blocked changes=0 unchanged=0 conflicts=0 needs_attention=1
+[13:18:17] [Server thread/INFO] [minecraft/MinecraftServer]: New blocks: none
+[13:18:17] [Server thread/INFO] [minecraft/MinecraftServer]: Blocks to destroy: none
+[13:18:17] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: missingmod:not_real_block at 0,0,0 (unknown_block).
+--- /minecraftaibridge build plan schematic-catalog-fixture.schem 0 64 0 none none --replace ---
+[13:19:07] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[13:19:07] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic build plan preview; no blocks were changed.
+[13:19:07] [Server thread/INFO] [minecraft/MinecraftServer]: Plan hash=sha256:cd23c2030057f790f408add314cb0833626ac0f266529792134066c8d0edc0ab file=schematic-catalog-fixture.schem dimension=minecraft:overworld origin=0,64,0
+[13:19:07] [Server thread/INFO] [minecraft/MinecraftServer]: Transform rotation=none mirror=none policy=replace_non_air size=2x1x2 volume=4
+[13:19:07] [Server thread/INFO] [minecraft/MinecraftServer]: Preflight=blocked changes=1 unchanged=0 conflicts=0 needs_attention=2
+[13:19:07] [Server thread/INFO] [minecraft/MinecraftServer]: New blocks: none
+[13:19:07] [Server thread/INFO] [minecraft/MinecraftServer]: Blocks to destroy: minecraft:snow x1
+[13:19:07] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:water[level=0] at 0,0,1 (liquid, no_placement_item).
+[13:19:07] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: minecraft:chest[facing=north,type=single,waterlogged=false] at 1,0,1 (block_entity).
+[13:19:07] [Server thread/INFO] [minecraft/MinecraftServer]: Will destroy minecraft:snow at 1,64,0 and place minecraft:stone.
+--- /minecraftaibridge build propose milestone1-stone.schem 0 100 0 none none ---
+[13:20:21] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[13:20:21] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic build plan preview; no blocks were changed.
+[13:20:21] [Server thread/INFO] [minecraft/MinecraftServer]: Plan hash=sha256:b0b6ca2ba8751284a96f43a82a2eb7e9144fa925ea4a12f76cf5ac1b21cac0f9 file=milestone1-stone.schem dimension=minecraft:overworld origin=0,100,0
+[13:20:21] [Server thread/INFO] [minecraft/MinecraftServer]: Transform rotation=none mirror=none policy=air_only size=1x1x1 volume=1
+[13:20:21] [Server thread/INFO] [minecraft/MinecraftServer]: Preflight=ready changes=1 unchanged=0 conflicts=0 needs_attention=0
+[13:20:21] [Server thread/INFO] [minecraft/MinecraftServer]: New blocks: minecraft:stone x1
+[13:20:21] [Server thread/INFO] [minecraft/MinecraftServer]: Blocks to destroy: none
+[13:20:21] [Server thread/INFO] [minecraft/MinecraftServer]: Needs attention: none.
+[13:20:21] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic build refused: schematic_build_disabled
+```
+
+Uma fixture v2 sintética de uma pedra foi criada para este comando e removida
+após o teste. A proposta passou no preflight, mas a configuração padrão a
+recusou antes da aprovação; o mundo dedicado permaneceu sem escrita. Os testes
+de aplicação, cancelamento, falha parcial e undo ocorreram no mundo efêmero do
+GameTest Server: `13 GAME TESTS COMPLETE`; `All 13 required tests passed`.
+O teste não comprova integração com claims nem habilitação de escrita no
+servidor dedicado.
