@@ -407,3 +407,49 @@ de aplicação, cancelamento, falha parcial e undo ocorreram no mundo efêmero d
 GameTest Server: `13 GAME TESTS COMPLETE`; `All 13 required tests passed`.
 O teste não comprova integração com claims nem habilitação de escrita no
 servidor dedicado.
+
+## Fase E — ferramentas MCP no servidor dedicado
+
+- JAR instalado em `test-environment\neoforge-1.21.1-21.1.215\mods`;
+  SHA-256: `859E0A716186DBDE2512E684165CBB211465F4BBCFB21CDBF12592D94CB72681`.
+- Servidor dedicado iniciado como processo filho com stdin/stdout/stderr
+  redirecionados; `enable-rcon=false`. PID 26600 terminou graciosamente e as
+  portas 25565 e 8765 ficaram livres.
+- Resposta do servidor: Minecraft 1.21.1, NeoForge 21.1.215, mod 0.1.0,
+  dedicado, zero jogadores.
+- `list_schematics`: 3 fixtures sintéticas:
+  `schematic-catalog-fixture.schem` (v2, 285 bytes, SHA-256
+  `3bd9df471d21a7b903a380640cdd8820cce0914b997e788b1b624875745e6781`),
+  `schematic-catalog-unknown.schem` (v2, 179 bytes, SHA-256
+  `eadf6e12735f7c0d9dc17cf4e5e857565d45b830c885c5503e9ef5b6d7bd4e96`) e
+  `schematic-catalog-v3.schem` (v3, 287 bytes, SHA-256
+  `89e09a474d6da382c76d0b5500dc105b70134d49809546c67ebf402542342fa2`).
+- `search_schematics("missingmod")` encontrou
+  `schematic-catalog-unknown.schem`.
+- `get_schematic_info` foi exercitado para v2, v3 e bloco desconhecido.
+  `get_schematic_materials` para v2/v3 retornou chest ×1 e stone ×1; água e
+  chest foram Needs attention. A fixture desconhecida retornou
+  `missingmod:not_real_block` ×1 sem estimativa de material.
+- `propose_schematic_build` produziu plano de volume 4, zero conflitos e dois
+  itens Needs attention, com hash
+  `5df351beadb2ca4fae35400ab9edcc0bf6bd1d4bfcd0eb2cc1dbf506037334b9`;
+  resposta final: `proposalId=null`,
+  `error=schematic_build_disabled`. Nenhuma proposta foi criada.
+- `get_schematic_build_status("0000000000")` retornou
+  `error=build_not_found`. Um status MCP positivo de proposta pendente não foi
+  verificado, pois `allowSchematicBuild` permaneceu desativada.
+- Não foram chamadas ferramentas MCP de aprovação, cancelamento ou undo.
+  `world_writes=none`.
+
+Smoke MCP sem mod conectado (saída literal):
+
+```text
+> minecraft-ai-bridge@0.1.0 smoke:mcp
+> npm --workspace @minecraft-ai-bridge/mcp-server run build && node scripts/smoke-mcp-stdio.mjs
+
+> @minecraft-ai-bridge/mcp-server@0.1.0 build
+> tsc -p tsconfig.json
+
+Minecraft bridge WebSocket listening on 127.0.0.1:61678
+PASS: stdio MCP lists its tools and reports the absent mod without fake data.
+```

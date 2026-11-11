@@ -12,6 +12,7 @@ import {
   questSnapshotRequestSchema,
   recipeSnapshotRequestSchema,
   schematicCatalogRequestSchema,
+  schematicBuildRequestSchema,
   statusRequestSchema,
   worldInfoRequestSchema,
   type MinecraftStatus,
@@ -26,6 +27,7 @@ import {
   type QuestSnapshot,
   type RecipeSnapshot,
   type SchematicCatalogResponse,
+  type SchematicBuildResponse,
   type ServerHello,
 } from "./protocol.js";
 
@@ -33,6 +35,20 @@ type SchematicCatalogParameters =
   | { operation: "list"; page?: number; pageSize?: number }
   | { operation: "search"; query: string; page?: number; pageSize?: number }
   | { operation: "info" | "materials"; fileName: string };
+
+type SchematicBuildParameters =
+  | {
+    operation: "propose";
+    fileName: string;
+    dimension: string;
+    x: number;
+    y: number;
+    z: number;
+    rotation: "none" | "cw90" | "cw180" | "ccw90";
+    mirror: "none" | "x" | "z";
+    replace: boolean;
+  }
+  | { operation: "status"; id: string };
 
 type PendingRequest = {
   responseType:
@@ -46,7 +62,8 @@ type PendingRequest = {
     | "registry_snapshot_response"
     | "quest_snapshot_response"
     | "recipe_snapshot_response"
-    | "schematic_catalog_response";
+    | "schematic_catalog_response"
+    | "schematic_build_response";
   label: string;
   resolve: (message: BridgeMessage) => void;
   reject: (error: Error) => void;
@@ -427,6 +444,44 @@ export class BridgeState {
           manifest: message.manifest,
           fileName: message.fileName,
           materials: message.materials,
+          error: message.error,
+          observedAt: message.observedAt,
+        };
+      },
+      timeoutMs,
+    );
+  }
+
+  requestSchematicBuild(
+    parameters: SchematicBuildParameters,
+    timeoutMs = 15_000,
+  ): Promise<Omit<SchematicBuildResponse, "protocolVersion" | "type" | "requestId">> {
+    const request = schematicBuildRequestSchema.parse({
+      protocolVersion: PROTOCOL_VERSION,
+      type: "schematic_build_request",
+      requestId: randomUUID(),
+      ...parameters,
+    });
+    return this.request(
+      request,
+      "schematic_build_response",
+      "schematic build",
+      (message) => {
+        if (message.type !== "schematic_build_response") {
+          throw new Error("Unexpected Minecraft schematic build response");
+        }
+        return {
+          operation: message.operation,
+          id: message.id,
+          hash: message.hash,
+          state: message.state,
+          total: message.total,
+          applied: message.applied,
+          undoRestored: message.undoRestored,
+          undoSkipped: message.undoSkipped,
+          expiresAtTick: message.expiresAtTick,
+          detail: message.detail,
+          plan: message.plan,
           error: message.error,
           observedAt: message.observedAt,
         };

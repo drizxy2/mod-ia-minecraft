@@ -8,6 +8,7 @@ import {
   questSnapshotSchema,
   recipeSnapshotSchema,
   schematicCatalogResponseSchema,
+  schematicBuildResponseSchema,
 } from "./bridge/protocol.js";
 import {
   inspectSchematic,
@@ -23,6 +24,8 @@ export function createMcpServer(
     version: "0.1.0",
   });
   const schematicCatalogOutputSchema = schematicCatalogResponseSchema
+    .omit({ protocolVersion: true, type: true, requestId: true }).shape;
+  const schematicBuildOutputSchema = schematicBuildResponseSchema
     .omit({ protocolVersion: true, type: true, requestId: true }).shape;
 
   server.registerTool(
@@ -638,6 +641,87 @@ export function createMcpServer(
         const message = error instanceof Error ? error.message : "Unknown bridge error";
         return {
           content: [{ type: "text", text: `Minecraft schematic materials unavailable: ${message}` }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "propose_schematic_build",
+    {
+      title: "Propose a schematic build",
+      description:
+        "Creates a bounded schematic build proposal and returns its exact plan summary and hash; it never changes blocks. The server-side allowSchematicBuild setting defaults to false. If enabled, an operator must review and approve the proposal in-game. This MCP tool cannot approve, cancel, or undo. Destinations must already be loaded; replace=true explicitly permits replacing non-air blocks and reports the affected types.",
+      inputSchema: {
+        fileName: z.string().min(1).max(255),
+        dimension: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/),
+        x: z.number().int().safe().min(-30_000_000).max(30_000_000),
+        y: z.number().int().safe().min(-30_000_000).max(30_000_000),
+        z: z.number().int().safe().min(-30_000_000).max(30_000_000),
+        rotation: z.enum(["none", "cw90", "cw180", "ccw90"]),
+        mirror: z.enum(["none", "x", "z"]),
+        replace: z.boolean().default(false),
+      },
+      outputSchema: schematicBuildOutputSchema,
+    },
+    async ({ fileName, dimension, x, y, z, rotation, mirror, replace = false }) => {
+      try {
+        const result = await bridgeState.requestSchematicBuild({
+          operation: "propose",
+          fileName,
+          dimension,
+          x,
+          y,
+          z,
+          rotation,
+          mirror,
+          replace,
+        });
+        const text = result.error
+          ? `Schematic build proposal unavailable: ${result.error}`
+          : JSON.stringify(result);
+        return {
+          content: [{ type: "text", text }],
+          structuredContent: result,
+          isError: result.error !== null,
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown bridge error";
+        return {
+          content: [{ type: "text", text: `Schematic build proposal unavailable: ${message}` }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_schematic_build_status",
+    {
+      title: "Get schematic build status",
+      description:
+        "Reads the lifecycle status of one schematic proposal or approved build. Read-only; it cannot approve, cancel, or undo operations.",
+      inputSchema: {
+        id: z.string().regex(/^[0-9a-f]{10}$/),
+      },
+      outputSchema: schematicBuildOutputSchema,
+    },
+    async ({ id }) => {
+      try {
+        const result = await bridgeState.requestSchematicBuild({ operation: "status", id });
+        const text = result.error
+          ? `Schematic build status unavailable: ${result.error}`
+          : JSON.stringify(result);
+        return {
+          content: [{ type: "text", text }],
+          structuredContent: result,
+          isError: result.error !== null,
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown bridge error";
+        return {
+          content: [{ type: "text", text: `Schematic build status unavailable: ${message}` }],
           isError: true,
         };
       }

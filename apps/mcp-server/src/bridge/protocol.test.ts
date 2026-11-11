@@ -23,6 +23,8 @@ import {
   recipeSnapshotResponseSchema,
   schematicCatalogRequestSchema,
   schematicCatalogResponseSchema,
+  schematicBuildRequestSchema,
+  schematicBuildResponseSchema,
   serverHelloSchema,
   statusRequestSchema,
   worldInfoSchema,
@@ -176,6 +178,119 @@ test("validates bounded schematic catalog results without exposing player invent
     schematicCatalogResponseSchema.safeParse({
       ...response,
       unexpected: "extra",
+    }).success,
+    false,
+  );
+});
+
+test("validates bounded schematic build proposal and status contracts only", () => {
+  const header = {
+    protocolVersion: 2,
+    type: "schematic_build_request",
+    requestId: "7b04d960-6168-40cc-9bb4-75e38469fe69",
+  };
+  const proposeRequest = {
+    ...header,
+    operation: "propose",
+    fileName: "tree.schem",
+    dimension: "minecraft:overworld",
+    x: 10,
+    y: 64,
+    z: -5,
+    rotation: "cw90",
+    mirror: "none",
+    replace: false,
+  };
+  assert.equal(schematicBuildRequestSchema.safeParse(proposeRequest).success, true);
+  assert.equal(
+    schematicBuildRequestSchema.safeParse({ ...proposeRequest, operation: "approve" }).success,
+    false,
+  );
+  assert.equal(
+    schematicBuildRequestSchema.safeParse({ ...proposeRequest, replace: "true" }).success,
+    false,
+  );
+  assert.equal(
+    schematicBuildRequestSchema.safeParse({
+      ...header, operation: "status", id: "../unsafe",
+    }).success,
+    false,
+  );
+  assert.equal(
+    schematicBuildRequestSchema.safeParse({
+      ...header, operation: "status", id: "0123456789",
+    }).success,
+    true,
+  );
+
+  const response = {
+    protocolVersion: 2,
+    type: "schematic_build_response",
+    requestId: proposeRequest.requestId,
+    operation: "propose",
+    id: "0123456789",
+    hash: "a".repeat(64),
+    state: "PROPOSED",
+    total: 1,
+    applied: 0,
+    undoRestored: 0,
+    undoSkipped: 0,
+    expiresAtTick: 6000,
+    detail: null,
+    plan: {
+      fileName: "tree.schem",
+      dimension: "minecraft:overworld",
+      origin: { x: 10, y: 64, z: -5 },
+      rotation: "clockwise_90",
+      mirror: "none",
+      replace: false,
+      size: { x: 1, y: 1, z: 1 },
+      volume: 1,
+      unchangedCount: 0,
+      conflictCount: 0,
+      needsAttentionCount: 0,
+      newBlocks: [{ blockId: "minecraft:stone", count: 1 }],
+      newBlockTypeCount: 1,
+      newBlockTypesOmitted: 0,
+      replacedBlocks: [],
+      replacedBlockTypeCount: 0,
+      replacedBlockTypesOmitted: 0,
+      conflictingBlocks: [],
+      conflictingBlockTypeCount: 0,
+      conflictingBlockTypesOmitted: 0,
+      conflicts: [],
+      conflictsOmitted: 0,
+      needsAttention: [],
+      needsAttentionOmitted: 0,
+      replacementDetails: [],
+      replacementDetailsOmitted: 0,
+    },
+    error: null,
+    observedAt: new Date().toISOString(),
+  };
+  assert.equal(schematicBuildResponseSchema.safeParse(response).success, true);
+  assert.equal(
+    schematicBuildResponseSchema.safeParse({
+      ...response,
+      state: "APPROVED",
+    }).success,
+    false,
+  );
+  assert.equal(
+    schematicBuildResponseSchema.safeParse({
+      ...response,
+      operation: "status",
+      plan: null,
+      id: null,
+      hash: null,
+      state: null,
+      total: null,
+      applied: null,
+      undoRestored: null,
+      undoSkipped: null,
+      expiresAtTick: null,
+      error: "schematic_build_disabled",
+      unexpected: true,
     }).success,
     false,
   );

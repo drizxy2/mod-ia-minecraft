@@ -18,6 +18,8 @@ consultas `get_quest_snapshot` (FTB Quests opcional) e `get_recipe_snapshot`
 `inspect_schematic` lê arquivos locais de um diretório configurado e retorna
 uma prévia limitada sem acessar ou alterar o mundo. Não há integração direta
 com modelo/provedor; MCP é a interface dos clientes.
+`propose_schematic_build` só solicita uma proposta pendente, sem escrever
+blocos; `get_schematic_build_status` é somente leitura.
 
 `break_block` tenta quebrar diretamente um bloco por chamada usando o
 comportamento normal do jogador, incluindo drops e regras de blocos multibloco.
@@ -333,9 +335,9 @@ construção é recusada por padrão; permitir sem claims exige configuração
 explícita e gera aviso. A HUD cliente usa o mesmo planejador e transformação,
 mostra o hash completo e envia somente uma solicitação `build propose`; a
 aprovação continua dentro do jogo. As ferramentas MCP específicas de schematic
-incluem as consultas de catálogo, busca, info e materiais; a proposta e o
-status MCP ainda estão pendentes. Nenhuma ferramenta MCP aprova, cancela ou
-desfaz.
+incluem as consultas de catálogo, busca, info, materiais, proposta e status.
+`allowSchematicBuild` permanece `false` por padrão. Nenhuma ferramenta MCP
+aprova, cancela ou desfaz.
 
 Ao iniciar o mod no cliente físico, ele cria
 `<diretório da instância>/schematics` se a pasta não existir. O servidor MCP
@@ -366,9 +368,8 @@ Sequência sugerida:
 7. Só então usar a progressão até a ATM Star como cenário de integração e medir
    quais etapas são realmente concluídas no ATM10 e versão testados.
 8. A prévia local TypeScript, o catálogo Java Sponge `.schem` v2/v3, a execução
-   server-side com aprovação, o HUD cliente e as quatro ferramentas MCP
-   somente leitura de schematic estão implementados; download externo e as
-   ferramentas MCP de proposta/status seguem pendentes.
+   server-side com aprovação, o HUD cliente e as seis ferramentas MCP de
+   schematic estão implementados; download externo segue pendente.
 
 Esse plano não presume compatibilidade universal nem sucesso da progressão:
 receitas, quests, integrações e comportamento podem mudar entre versões e
@@ -504,10 +505,12 @@ retornam erro, nunca valores simulados.
 - `npm run smoke:mcp`: cliente MCP real via stdio lista `minecraft_status` e
   as onze ferramentas na validação original, e recebe indisponibilidade sem
   dados fictícios quando o mod não está conectado.
-- Fase E parcial: as quatro consultas MCP de schematic passaram nos testes de
-  protocolo e WebSocket simulados; `npm test` (25/25), `npm run build` e
+- Fase E: as seis ferramentas MCP de schematic passaram nos testes de
+  protocolo/WebSocket e no servidor dedicado de `test-environment`.
+  `npm test` (26/26), `npm run build`, `npm run smoke:mcp` e
   `.\gradlew.bat test runGameTestServer build` (14/14 GameTests) passaram.
-  Ainda não foram exercitadas no servidor dedicado de `test-environment`.
+  O status MCP de ID inexistente foi verificado; estado positivo de proposta
+  pendente não foi exercitado porque `allowSchematicBuild` permaneceu `false`.
 - `inspect_schematic`: prévia offline aprovada para as três amostras locais
   (`.litematic`, `.schem`, `.nbt`), todas com dimensões 80×60×38, 10.936 blocos
   não-ar e 16 tipos de bloco; a fixture automatizada cobre `.schematic`.
@@ -734,7 +737,7 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 11 | Consultar progresso de quests FTB sem escrita e receitas efetivas do servidor | Contratos e implementações read-only concluídos; validação runtime ATM10 pendente |
 | 12 | UI no cliente MCP (ex.: VS Code/Claude); sem suporte, oferecer ações/informações em texto e perguntar se abre o navegador | Planejada |
 | 13 | Validar coexistência com ATM10 e outros conjuntos representativos | Fase final; pendente |
-| 14 | Milestone 1: construção por schematic | Fases A–D implementadas; quatro consultas MCP de schematic somente leitura implementadas; proposta/status MCP pendentes em `docs/milestone-1-progress.md`; configuração de escrita desativada por padrão |
+| 14 | Milestone 1: construção por schematic | Fases A–E implementadas; aprovação/cancelamento/undo somente no jogo; escrita desativada por padrão; inspeção visual do HUD ainda depende do teste manual |
 
 
 ### Etapa 4 concluída: inspeção de um bloco

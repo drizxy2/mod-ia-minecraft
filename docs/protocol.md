@@ -404,6 +404,52 @@ inventário é sempre marcado indisponível. Erros incluem `invalid_file_name`,
 Essas ferramentas são somente leitura. Elas não propõem nem executam uma
 construção.
 
+## Proposta e status de construção schematic
+
+`propose_schematic_build` envia `schematic_build_request` com
+`operation: "propose"`, nome de arquivo, dimensão, origem, rotação, espelho e
+política `replace` explícita. A política normal é somente construir sobre ar;
+`replace: true` inclui no resumo os tipos e quantidades que serão removidos.
+O servidor calcula o mesmo plano/hash usado pelos comandos do jogo, limita a
+prévia MCP a três entradas por lista e informa contagens de truncamento,
+conflitos, `Needs attention`, tamanho e volume. Chunks não são carregados.
+
+Exemplo de requisição:
+
+```json
+{
+  "protocolVersion": 2,
+  "type": "schematic_build_request",
+  "requestId": "7b04d960-6168-40cc-9bb4-75e38469fe69",
+  "operation": "propose",
+  "fileName": "tower.schem",
+  "dimension": "minecraft:overworld",
+  "x": 100,
+  "y": 64,
+  "z": -20,
+  "rotation": "cw90",
+  "mirror": "none",
+  "replace": false
+}
+```
+
+Uma resposta bem-sucedida inclui ID, hash SHA-256, estado `PROPOSED` e resumo
+do plano. A configuração SERVER `allowSchematicBuild` permanece `false` por
+padrão; nesse caso, a resposta inclui o resumo e `error:
+"schematic_build_disabled"` sem criar uma proposta. Se ativada, a chamada MCP
+apenas cria uma proposta pendente: ela não escreve blocos. Um operador precisa
+revisar e aprovar dentro do jogo usando o ID; aprovação, cancelamento e undo
+nunca são operações MCP.
+
+`get_schematic_build_status` envia `operation: "status"` e o ID de 10
+caracteres. Retorna hash, estado, quantidade total/aplicada, progresso de undo,
+expiração e detalhe limitado. Essa consulta é somente leitura. Os estados
+incluem `PROPOSED`, `EXPIRED`, `CANCELLED`, `RUNNING`, `PARTIAL`, `COMPLETE`,
+`FAILED`, `INTERRUPTED`, `UNDOING`, `UNDONE`, `UNDO_PARTIAL` e `UNDO_FAILED`.
+Erros incluem `schematic_build_disabled`, `plan_not_ready`,
+`volume_exceeds_configured_limit`, `dimension_not_found`, `build_not_found`,
+`schematic_worker_busy` e `response_too_large`.
+
 ## Quebra direta de bloco
 
 `break_block` tenta quebrar imediatamente um bloco alvo por chamada. A

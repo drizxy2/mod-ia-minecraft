@@ -37,6 +37,8 @@ public final class SchematicBuildServiceGameTests {
         service.tick();
 
         helper.assertTrue(proposed.success(), "The safe test plan should be proposed.");
+        helper.assertTrue(id.equals(proposed.proposalId()),
+                "The proposal result must expose the ID without parsing its display message.");
         helper.assertTrue(cancelled.success(), "An operator should cancel a pending proposal.");
         helper.assertTrue(helper.getLevel().getBlockState(origin).isAir(),
                 "Canceling a proposal must not modify the destination.");

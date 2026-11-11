@@ -42,13 +42,17 @@ public final class SchematicBuildService {
         }
     }
 
-    public record Result(boolean success, String message) {
+    public record Result(boolean success, String message, String proposalId) {
         static Result ok(String message) {
-            return new Result(true, message);
+            return new Result(true, message, null);
+        }
+
+        static Result proposed(String message, String proposalId) {
+            return new Result(true, message, proposalId);
         }
 
         static Result refused(String message) {
-            return new Result(false, message);
+            return new Result(false, message, null);
         }
     }
 
@@ -134,7 +138,10 @@ public final class SchematicBuildService {
         } while (proposals.containsKey(id) || journal.records().containsKey(id));
         proposals.put(id, new Proposal(plan, expiresAt));
         terminalProposals.remove(id);
-        return Result.ok("id=" + id + " hash=sha256:" + plan.hash() + " expires_at_tick=" + expiresAt);
+        return Result.proposed(
+                "id=" + id + " hash=sha256:" + plan.hash() + " expires_at_tick=" + expiresAt,
+                id
+        );
     }
 
     Result approve(ServerPlayer player, String id) {

@@ -82,6 +82,8 @@ test("requires bridge authentication and exposes confirmed block breaking and li
         "search_schematics",
         "get_schematic_info",
         "get_schematic_materials",
+        "propose_schematic_build",
+        "get_schematic_build_status",
         "get_registry_snapshot",
       ],
     );
@@ -212,6 +214,8 @@ test("routes server schematic list, search, info, and materials tools without wr
     assert.ok(tools.tools.some((tool) => tool.name === "search_schematics"));
     assert.ok(tools.tools.some((tool) => tool.name === "get_schematic_info"));
     assert.ok(tools.tools.some((tool) => tool.name === "get_schematic_materials"));
+    assert.ok(tools.tools.some((tool) => tool.name === "propose_schematic_build"));
+    assert.ok(tools.tools.some((tool) => tool.name === "get_schematic_build_status"));
     assert.equal(
       tools.tools.some((tool) => /schematic.*(?:approve|cancel|undo)|(?:approve|cancel|undo).*schematic/i.test(tool.name)),
       false,
@@ -220,7 +224,7 @@ test("routes server schematic list, search, info, and materials tools without wr
     const takeRequest = () => new Promise<Record<string, unknown>>((resolve, reject) => {
       modSocket.once("message", (data, isBinary) => {
         if (isBinary) {
-          reject(new Error("Expected a text schematic catalog request"));
+          reject(new Error("Expected a text schematic request"));
           return;
         }
         resolve(JSON.parse(data.toString()) as Record<string, unknown>);
@@ -332,6 +336,143 @@ test("routes server schematic list, search, info, and materials tools without wr
       { total: 1, fileName: "tree.schem", materials },
     );
     assert.deepEqual((materialsResult as { materials: unknown }).materials, materials);
+
+    const plan = {
+      fileName: "tree.schem",
+      dimension: "minecraft:overworld",
+      origin: { x: 10, y: 64, z: -5 },
+      rotation: "clockwise_90",
+      mirror: "none",
+      replace: false,
+      size: { x: 1, y: 1, z: 1 },
+      volume: 1,
+      unchangedCount: 0,
+      conflictCount: 0,
+      needsAttentionCount: 0,
+      newBlocks: [{ blockId: "minecraft:stone", count: 1 }],
+      newBlockTypeCount: 1,
+      newBlockTypesOmitted: 0,
+      replacedBlocks: [],
+      replacedBlockTypeCount: 0,
+      replacedBlockTypesOmitted: 0,
+      conflictingBlocks: [],
+      conflictingBlockTypeCount: 0,
+      conflictingBlockTypesOmitted: 0,
+      conflicts: [],
+      conflictsOmitted: 0,
+      needsAttention: [],
+      needsAttentionOmitted: 0,
+      replacementDetails: [],
+      replacementDetailsOmitted: 0,
+    };
+    const proposalRequestPromise = takeRequest();
+    const proposalPromise = client.callTool({
+      name: "propose_schematic_build",
+      arguments: {
+        fileName: "tree.schem",
+        dimension: "minecraft:overworld",
+        x: 10,
+        y: 64,
+        z: -5,
+        rotation: "cw90",
+        mirror: "none",
+      },
+    });
+    const proposalRequest = await proposalRequestPromise;
+    assert.equal(proposalRequest.type, "schematic_build_request");
+    assert.equal(proposalRequest.operation, "propose");
+    assert.equal(proposalRequest.replace, false);
+    const proposalResponse = {
+      protocolVersion: 2,
+      type: "schematic_build_response",
+      requestId: proposalRequest.requestId,
+      operation: "propose",
+      id: "0123456789",
+      hash: "a".repeat(64),
+      state: "PROPOSED",
+      total: 1,
+      applied: 0,
+      undoRestored: 0,
+      undoSkipped: 0,
+      expiresAtTick: 6000,
+      detail: null,
+      plan,
+      error: null,
+      observedAt: new Date().toISOString(),
+    };
+    modSocket.send(JSON.stringify(proposalResponse));
+    const proposalResult = await proposalPromise;
+    assert.equal(proposalResult.isError, false);
+    assert.deepEqual(
+      (proposalResult.structuredContent as { plan: unknown }).plan,
+      plan,
+    );
+
+    const statusRequestPromise = takeRequest();
+    const statusPromise = client.callTool({
+      name: "get_schematic_build_status",
+      arguments: { id: "0123456789" },
+    });
+    const statusRequest = await statusRequestPromise;
+    assert.equal(statusRequest.operation, "status");
+    assert.equal(statusRequest.id, "0123456789");
+    modSocket.send(JSON.stringify({
+      protocolVersion: 2,
+      type: "schematic_build_response",
+      requestId: statusRequest.requestId,
+      operation: "status",
+      id: "0123456789",
+      hash: "a".repeat(64),
+      state: "PROPOSED",
+      total: 1,
+      applied: 0,
+      undoRestored: 0,
+      undoSkipped: 0,
+      expiresAtTick: 6000,
+      detail: null,
+      plan: null,
+      error: null,
+      observedAt: new Date().toISOString(),
+    }));
+    const statusResult = await statusPromise;
+    assert.equal(statusResult.isError, false);
+    assert.equal((statusResult.structuredContent as { state: string }).state, "PROPOSED");
+
+    const refusedProposalRequestPromise = takeRequest();
+    const refusedProposalPromise = client.callTool({
+      name: "propose_schematic_build",
+      arguments: {
+        fileName: "tree.schem",
+        dimension: "minecraft:overworld",
+        x: 10,
+        y: 64,
+        z: -5,
+        rotation: "none",
+        mirror: "none",
+      },
+    });
+    const refusedProposalRequest = await refusedProposalRequestPromise;
+    modSocket.send(JSON.stringify({
+      ...proposalResponse,
+      requestId: refusedProposalRequest.requestId,
+      id: null,
+      hash: "b".repeat(64),
+      state: null,
+      total: null,
+      applied: null,
+      undoRestored: null,
+      undoSkipped: null,
+      expiresAtTick: null,
+      plan,
+      error: "schematic_build_disabled",
+      observedAt: new Date().toISOString(),
+    }));
+    const refusedProposal = await refusedProposalPromise;
+    assert.equal(refusedProposal.isError, true);
+    assert.equal(
+      (refusedProposal.structuredContent as { error: string }).error,
+      "schematic_build_disabled",
+    );
   } finally {
     await client.close();
     await mcpServer.close();

@@ -8,6 +8,9 @@ servidor Minecraft com o mod NeoForge. As ferramentas de consulta são
 `get_recipe_snapshot`. `inspect_schematic` faz prévia local de schematics.
 As consultas server-side `list_schematics`, `search_schematics`,
 `get_schematic_info` e `get_schematic_materials` são MCP somente leitura.
+`propose_schematic_build` apenas solicita uma proposta pendente — nunca
+escreve blocos — e `get_schematic_build_status` é somente leitura; aprovação,
+cancelamento e undo continuam exclusivamente dentro do jogo.
 No servidor, o catálogo Java oferece `/minecraftaibridge schem list`,
 `search`, `info` e `materials`, todos somente leitura; o leitor autoritativo
 inicial suporta Sponge `.schem` v2/v3. A prévia TypeScript continua separada e
@@ -30,9 +33,10 @@ no mundo integrado o MCP descobre essa pasta pela ponte local autenticada.
 
 O conjunto validado cobre status do servidor, mundo, estado do jogador,
 inventário, bloco isolado, região do jogador e snapshot paginado de registros
-ativos do servidor. As quatro consultas MCP de catálogo server-side foram
-implementadas e passaram nos testes de protocolo/WebSocket simulados; ainda
-falta validá-las no servidor dedicado. A prévia offline foi exercitada com arquivos `.litematic`,
+ativos do servidor. As seis ferramentas MCP de schematic passaram nos testes
+de protocolo/WebSocket e foram exercitadas no servidor dedicado isolado; a
+proposta foi recusada porque a escrita estava desativada, e não houve proposta
+pendente para validar um status positivo. A prévia offline foi exercitada com arquivos `.litematic`,
 `.schem` e `.nbt`; `.schematic` tem cobertura automatizada. As consultas de
 quests e receitas ainda não foram validadas em runtime no ATM10.
 
@@ -53,11 +57,11 @@ do token compartilhado. A instância ATM10 não foi alterada.
 
 O objetivo futuro é uma IA que possa planejar e, quando autorizado, executar
 tarefas complexas em modpacks (por exemplo, uma farm de blaze ou a progressão
-até a ATM Star no ATM10). A IA interpreta pedidos, pergunta preferências e
+Até a ATM Star no ATM10). A IA interpreta pedidos, pergunta preferências e
 propõe planos; o mod consulta o estado real, valida permissões e executa apenas
 operações permitidas, mantendo um diário verificável. A forma de atuação (NPC
 ou controle do jogador) é independente do nível de autonomia (Ask/Consulta ou
-Agent/Agente). NPC, controle do jogador, planejamento e persistência ainda não
-estão implementados; a única escrita disponível é a quebra direta, limitada e
-confirmada no chat de um bloco alvo por chamada. Veja [documentacao.md](documentacao.md) para a divisão de
+Agent/Agente). NPC, controle do jogador, planejamento complexo e persistência
+de contexto continuam fora do escopo; o Milestone 1 implementa construção
+limitada por schematic com aprovação no jogo. Veja [documentacao.md](documentacao.md) para a divisão de
 responsabilidades e o fluxo conceitual.

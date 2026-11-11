@@ -14,12 +14,15 @@ instruções:
 ## Estado e limites atuais
 
 - Alvo confirmado: Minecraft 1.21.1, NeoForge 21.1.215 e Java 21.
-- O MCP oferece quatorze ferramentas de consulta somente leitura: `minecraft_status`,
+- O MCP oferece quinze ferramentas de consulta somente leitura: `minecraft_status`,
   `get_world_info`, `get_player_state`, `get_player_inventory`,
   `get_block_state`, `get_player_region`, `get_registry_snapshot`,
   `get_quest_snapshot`, `get_recipe_snapshot`, `inspect_schematic`,
   `list_schematics`, `search_schematics`, `get_schematic_info` e
-  `get_schematic_materials`.
+  `get_schematic_materials`, `get_schematic_build_status`.
+- `propose_schematic_build` só solicita uma proposta pendente; não escreve
+  blocos. `allowSchematicBuild` é `false` por padrão. Aprovar, cancelar e
+  desfazer continuam restritos ao jogo; o MCP não oferece essas operações.
 - `break_block` quebra imediatamente um único bloco alvo, após confirmação
   explícita do usuário no chat para o alvo e efeito exatos. O servidor não
   consegue verificar essa confirmação; não existe aprovação no Minecraft.
@@ -32,8 +35,10 @@ instruções:
   conectado; no mundo integrado, a pasta client-side pode ser descoberta pela
   ponte autenticada.
 - Não há NPC, controle do jogador, acesso a containers/redes, planejamento
-  persistente ou registro de contexto do agente. A única escrita disponível é
-  quebrar um bloco alvo por chamada, usando o comportamento normal do jogador.
+  persistente ou registro de contexto do agente. As escritas disponíveis são a
+  quebra de um bloco por chamada usando o comportamento normal do jogador e a
+  construção schematic em fatias após aprovação explícita de operador dentro
+  do jogo; `allowSchematicBuild` permanece desativada por padrão.
 
 ## Acionamento das ferramentas MCP
 

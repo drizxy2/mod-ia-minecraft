@@ -569,6 +569,128 @@ export const schematicCatalogResponseSchema = z
   })
   .strict();
 
+const schematicBuildRequestHeader = {
+  protocolVersion: z.literal(PROTOCOL_VERSION),
+  type: z.literal("schematic_build_request"),
+  requestId: z.string().uuid(),
+};
+
+export const schematicBuildRequestSchema = z.discriminatedUnion("operation", [
+  z.object({
+    ...schematicBuildRequestHeader,
+    operation: z.literal("propose"),
+    fileName: z.string().min(1).max(255),
+    dimension: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/),
+    x: z.number().int().safe().min(-30_000_000).max(30_000_000),
+    y: z.number().int().safe().min(-30_000_000).max(30_000_000),
+    z: z.number().int().safe().min(-30_000_000).max(30_000_000),
+    rotation: z.enum(["none", "cw90", "cw180", "ccw90"]),
+    mirror: z.enum(["none", "x", "z"]),
+    replace: z.boolean(),
+  }).strict(),
+  z.object({
+    ...schematicBuildRequestHeader,
+    operation: z.literal("status"),
+    id: z.string().regex(/^[0-9a-f]{10}$/),
+  }).strict(),
+]);
+
+export const schematicBuildPlanSchema = z
+  .object({
+    fileName: z.string().min(1).max(255),
+    dimension: z.string().min(1).max(255).regex(/^[a-z0-9_.-]+:[a-z0-9/._-]+$/),
+    origin: z.object({
+      x: z.number().int().safe().min(-30_000_000).max(30_000_000),
+      y: z.number().int().safe().min(-30_000_000).max(30_000_000),
+      z: z.number().int().safe().min(-30_000_000).max(30_000_000),
+    }).strict(),
+    rotation: z.enum(["none", "clockwise_90", "clockwise_180", "counterclockwise_90"]),
+    mirror: z.enum(["none", "x", "z"]),
+    replace: z.boolean(),
+    size: z.object({
+      x: z.number().int().positive(),
+      y: z.number().int().positive(),
+      z: z.number().int().positive(),
+    }).strict(),
+    volume: z.number().int().positive().max(4096),
+    unchangedCount: z.number().int().nonnegative(),
+    conflictCount: z.number().int().nonnegative(),
+    needsAttentionCount: z.number().int().nonnegative(),
+    newBlocks: z.array(z.object({
+      blockId: z.string().min(1).max(255),
+      count: z.number().int().positive(),
+    }).strict()).max(3),
+    newBlockTypeCount: z.number().int().nonnegative(),
+    newBlockTypesOmitted: z.number().int().nonnegative(),
+    replacedBlocks: z.array(z.object({
+      blockId: z.string().min(1).max(255),
+      count: z.number().int().positive(),
+    }).strict()).max(3),
+    replacedBlockTypeCount: z.number().int().nonnegative(),
+    replacedBlockTypesOmitted: z.number().int().nonnegative(),
+    conflictingBlocks: z.array(z.object({
+      blockId: z.string().min(1).max(255),
+      count: z.number().int().positive(),
+    }).strict()).max(3),
+    conflictingBlockTypeCount: z.number().int().nonnegative(),
+    conflictingBlockTypesOmitted: z.number().int().nonnegative(),
+    conflicts: z.array(z.string().max(192)).max(3),
+    conflictsOmitted: z.number().int().nonnegative(),
+    needsAttention: z.array(z.string().max(192)).max(3),
+    needsAttentionOmitted: z.number().int().nonnegative(),
+    replacementDetails: z.array(z.string().max(192)).max(3),
+    replacementDetailsOmitted: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export const schematicBuildResponseSchema = z
+  .object({
+    ...protocolHeader,
+    type: z.literal("schematic_build_response"),
+    requestId: z.string().uuid(),
+    operation: z.enum(["propose", "status"]),
+    id: z.string().regex(/^[0-9a-f]{10}$/).nullable(),
+    hash: z.string().regex(/^[a-f0-9]{64}$/).nullable(),
+    state: z.enum([
+      "PROPOSED", "EXPIRED", "CANCELLED", "RUNNING", "PARTIAL", "COMPLETE",
+      "FAILED", "INTERRUPTED", "UNDOING", "UNDONE", "UNDO_PARTIAL", "UNDO_FAILED",
+    ]).nullable(),
+    total: z.number().int().nonnegative().nullable(),
+    applied: z.number().int().nonnegative().nullable(),
+    undoRestored: z.number().int().nonnegative().nullable(),
+    undoSkipped: z.number().int().nonnegative().nullable(),
+    expiresAtTick: z.number().int().safe().nonnegative().nullable(),
+    detail: z.string().max(192).nullable(),
+    plan: schematicBuildPlanSchema.nullable(),
+    error: z.enum([
+      "server_unavailable",
+      "schematic_worker_busy",
+      "schematics_directory_unavailable",
+      "invalid_file_name",
+      "file_not_found",
+      "file_not_regular",
+      "path_outside_directory",
+      "unsupported_format",
+      "file_too_large",
+      "invalid_schematic",
+      "limits_exceeded",
+      "invalid_dimension",
+      "dimension_not_found",
+      "invalid_transform",
+      "invalid_plan",
+      "schematic_build_disabled",
+      "plan_not_ready",
+      "volume_exceeds_configured_limit",
+      "build_history_full",
+      "too_many_pending_proposals",
+      "build_not_found",
+      "internal_error",
+      "response_too_large",
+    ]).nullable(),
+    observedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
 export const questEntrySchema = z
   .object({
     questId: z.string().min(1).max(20),
@@ -638,6 +760,7 @@ export const bridgeMessageSchema = z.discriminatedUnion("type", [
   questSnapshotResponseSchema,
   recipeSnapshotResponseSchema,
   schematicCatalogResponseSchema,
+  schematicBuildResponseSchema,
 ]);
 
 export type MinecraftStatus = z.infer<typeof minecraftStatusSchema>;
@@ -655,3 +778,4 @@ export type RegistryEntry = z.infer<typeof registryEntrySchema>;
 export type QuestSnapshot = z.infer<typeof questSnapshotSchema>;
 export type RecipeSnapshot = z.infer<typeof recipeSnapshotSchema>;
 export type SchematicCatalogResponse = z.infer<typeof schematicCatalogResponseSchema>;
+export type SchematicBuildResponse = z.infer<typeof schematicBuildResponseSchema>;

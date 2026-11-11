@@ -14,10 +14,11 @@ npm run smoke:mcp
 .\gradlew.bat runClient
 ```
 
-`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das quinze
-ferramentas (quatorze somente leitura e `break_block`); também confirma que o
-MCP retorna indisponibilidade explícita quando o mod não está conectado. O
-smoke test não chama `break_block` nem altera o mundo.
+`npm run smoke:mcp` compila o servidor MCP e verifica a listagem das dezessete
+ferramentas (quinze somente leitura, `propose_schematic_build` e
+`break_block`); também confirma que o MCP retorna indisponibilidade explícita
+quando o mod não está conectado. O smoke test não chama ferramentas de escrita
+nem altera o mundo.
 
 Antes de uma quebra, leia o estado atual do jogador e do bloco, explique no
 chat o jogador, dimensão, coordenada, bloco e efeito esperado e aguarde a
@@ -53,7 +54,10 @@ não suportados pelo catálogo Java.
 
 O MCP oferece `list_schematics`, `search_schematics`, `get_schematic_info` e
 `get_schematic_materials` para consultas server-side limitadas e somente
-leitura. Nenhuma ferramenta MCP propõe, aprova, cancela ou desfaz construções.
+leitura. `propose_schematic_build` apenas cria uma proposta pendente, sem
+escrever blocos; com `allowSchematicBuild=false` (padrão), o servidor a recusa.
+`get_schematic_build_status` é somente leitura. Aprovação, cancelamento e undo
+permanecem exclusivamente dentro do jogo.
 
 `/minecraftaibridge build plan <arquivo> <x> <y> <z> <rotação> <espelho>`
 gera uma prévia somente leitura. Use `none`, `cw90`, `cw180` ou `ccw90` para a

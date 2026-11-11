@@ -74,6 +74,7 @@ public final class MinecraftBridgeClient implements AutoCloseable {
     private static final Pattern REQUEST_ID_PATTERN =
             Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$");
     private static final Pattern PLAYER_NAME_PATTERN = Pattern.compile("^[A-Za-z0-9_]{1,16}$");
+    private static final Pattern SCHEMATIC_BUILD_ID_PATTERN = Pattern.compile("^[0-9a-f]{10}$");
 
     private final AtomicReference<ServerStatus> latestStatus = new AtomicReference<>();
     private final AtomicReference<WorldInfoSnapshot> latestWorldInfo = new AtomicReference<>();
@@ -275,6 +276,7 @@ public final class MinecraftBridgeClient implements AutoCloseable {
                 case "quest_snapshot_request" -> handleQuestSnapshotRequest(socket, request);
                 case "recipe_snapshot_request" -> handleRecipeSnapshotRequest(socket, request);
                 case "schematic_catalog_request" -> handleSchematicCatalogRequest(socket, request);
+                case "schematic_build_request" -> handleSchematicBuildRequest(socket, request);
                 default -> rejectRequest();
             }
         } catch (RuntimeException exception) {
@@ -548,6 +550,15 @@ public final class MinecraftBridgeClient implements AutoCloseable {
         return request.get(field).getAsString();
     }
 
+    private static Boolean readBoolean(JsonObject request, String field) {
+        if (!request.has(field)
+                || !request.get(field).isJsonPrimitive()
+                || !request.get(field).getAsJsonPrimitive().isBoolean()) {
+            return null;
+        }
+        return request.get(field).getAsBoolean();
+    }
+
     private void handleSchematicCatalogRequest(WebSocket socket, JsonObject request) {
         String operation = readString(request, "operation");
         String fileName = request.has("fileName") ? readString(request, "fileName") : null;
@@ -621,6 +632,106 @@ public final class MinecraftBridgeClient implements AutoCloseable {
         response.add("manifest", null);
         response.add("fileName", null);
         response.add("materials", null);
+        response.addProperty("error", error);
+        response.addProperty("observedAt", Instant.now().toString());
+        sendResponse(socket, response);
+    }
+
+    private void handleSchematicBuildRequest(WebSocket socket, JsonObject request) {
+        String operation = readString(request, "operation");
+        String id = request.has("id") ? readString(request, "id") : null;
+        String fileName = request.has("fileName") ? readString(request, "fileName") : null;
+        String dimension = request.has("dimension") ? readString(request, "dimension") : null;
+        Integer x = request.has("x") ? readInteger(request, "x") : null;
+        Integer y = request.has("y") ? readInteger(request, "y") : null;
+        Integer z = request.has("z") ? readInteger(request, "z") : null;
+        String rotation = request.has("rotation") ? readString(request, "rotation") : null;
+        String mirror = request.has("mirror") ? readString(request, "mirror") : null;
+        Boolean replace = request.has("replace") ? readBoolean(request, "replace") : null;
+        boolean validShape = switch (operation == null ? "" : operation) {
+            case "propose" -> request.size() == 12 && fileName != null && dimension != null
+                    && x != null && y != null && z != null && rotation != null && mirror != null && replace != null;
+            case "status" -> request.size() == 5 && id != null;
+            default -> false;
+        };
+        if (!validShape
+                || (fileName != null && (fileName.isBlank() || fileName.length() > 255))
+                || (dimension != null && (dimension.length() > 255
+                || ResourceLocation.tryParse(dimension) == null))
+                || (x != null && (x < -MAX_HORIZONTAL_BLOCK_COORDINATE
+                || x > MAX_HORIZONTAL_BLOCK_COORDINATE))
+                || (y != null && (y < -MAX_HORIZONTAL_BLOCK_COORDINATE
+                || y > MAX_HORIZONTAL_BLOCK_COORDINATE))
+                || (z != null && (z < -MAX_HORIZONTAL_BLOCK_COORDINATE
+                || z > MAX_HORIZONTAL_BLOCK_COORDINATE))
+                || (rotation != null && !List.of("none", "cw90", "cw180", "ccw90").contains(rotation))
+                || (mirror != null && !List.of("none", "x", "z").contains(mirror))
+                || (id != null && !SCHEMATIC_BUILD_ID_PATTERN.matcher(id).matches())) {
+            rejectRequest();
+            return;
+        }
+
+        MinecraftServer activeServer = server;
+        if (activeServer == null || closed.get()) {
+            sendSchematicBuildError(socket, request, operation, "server_unavailable");
+            return;
+        }
+        SchematicBridgeService.BuildRequest buildRequest = new SchematicBridgeService.BuildRequest(
+                operation,
+                id,
+                fileName,
+                dimension,
+                x == null ? 0 : x,
+                y == null ? 0 : y,
+                z == null ? 0 : z,
+                rotation,
+                mirror,
+                Boolean.TRUE.equals(replace)
+        );
+        SchematicBridgeService.requestBuild(activeServer, buildRequest, result -> {
+            if (closed.get() || server != activeServer) {
+                return;
+            }
+            JsonObject response = createResponseHeader("schematic_build_response", request);
+            response.addProperty("operation", result.operation());
+            response.add("id", GSON.toJsonTree(result.id()));
+            response.add("hash", GSON.toJsonTree(result.hash()));
+            response.add("state", GSON.toJsonTree(result.state()));
+            response.add("total", GSON.toJsonTree(result.total()));
+            response.add("applied", GSON.toJsonTree(result.applied()));
+            response.add("undoRestored", GSON.toJsonTree(result.undoRestored()));
+            response.add("undoSkipped", GSON.toJsonTree(result.undoSkipped()));
+            response.add("expiresAtTick", GSON.toJsonTree(result.expiresAtTick()));
+            response.add("detail", GSON.toJsonTree(result.detail()));
+            response.add("plan", GSON.toJsonTree(result.plan()));
+            response.add("error", GSON.toJsonTree(result.error()));
+            response.addProperty("observedAt", result.observedAt());
+            if (GSON.toJson(response).length() > MAX_MESSAGE_CHARS) {
+                sendSchematicBuildError(socket, request, operation, "response_too_large");
+                return;
+            }
+            sendResponse(socket, response);
+        });
+    }
+
+    private void sendSchematicBuildError(
+            WebSocket socket,
+            JsonObject request,
+            String operation,
+            String error
+    ) {
+        JsonObject response = createResponseHeader("schematic_build_response", request);
+        response.addProperty("operation", operation);
+        response.add("id", null);
+        response.add("hash", null);
+        response.add("state", null);
+        response.add("total", null);
+        response.add("applied", null);
+        response.add("undoRestored", null);
+        response.add("undoSkipped", null);
+        response.add("expiresAtTick", null);
+        response.add("detail", null);
+        response.add("plan", null);
         response.addProperty("error", error);
         response.addProperty("observedAt", Instant.now().toString());
         sendResponse(socket, response);

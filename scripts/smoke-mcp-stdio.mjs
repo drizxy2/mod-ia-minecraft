@@ -34,6 +34,8 @@ try {
     "search_schematics",
     "get_schematic_info",
     "get_schematic_materials",
+    "propose_schematic_build",
+    "get_schematic_build_status",
     "get_registry_snapshot",
   ]);
 
