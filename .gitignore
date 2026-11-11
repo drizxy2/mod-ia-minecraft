@@ -6,6 +6,7 @@ node_modules/
 apps/mcp-server/dist/
 apps/mcp-server/coverage/
 test-environment/**
+logs/
 .env
 .env.*
 !.env.example
