@@ -698,14 +698,14 @@ anteriores; atualize ambos quando uma etapa avançar.
 | 4 | Inspeção somente leitura de um bloco por dimensão e coordenada | **Concluída; respostas MCP, chunk carregado e `chunk_not_loaded` validados no servidor limpo** |
 | 5 | Inspeção de regiões pequenas com limites rígidos | **Concluída; caixa 5×3×5 e até 75 posições validadas no servidor limpo** |
 | 6 | Descoberta paginada do conteúdo registrado: mods, itens, blocos, tags e receitas | **Concluída; `get_registry_snapshot` validada via MCP no servidor limpo com o JAR então validado** |
-| 7 | Prévia local e catálogo somente leitura de schematics como dados não confiáveis | Prévia TypeScript validada offline; catálogo Java suporta Sponge `.schem` v2/v3, transformações e materiais; comandos in-game pendentes por falha de entrada automatizada; sem download ou aplicação no mundo |
+| 7 | Prévia local e catálogo somente leitura de schematics como dados não confiáveis | Prévia TypeScript validada offline; catálogo Java Sponge `.schem` v2/v3 validado por `list`, `search`, `info`, `materials` e `materials page` no servidor isolado; bloco desconhecido recusado como “Needs attention”; GameTests de transformação passaram; sem aplicação no mundo |
 | 8 | Definir autorização, confirmação, limites e recuperação antes de qualquer escrita | Confirmação explícita no chat para plano delimitado; servidor não consegue comprová-la |
 | 9 | Ações restritas, tipadas, verificadas e executadas no servidor | `break_block` direto de um bloco por chamada; validação no servidor limpo pendente |
 | 10 | Planejar separadamente agente cliente e NPC, inclusive requisitos de servidor | Planejada |
 | 11 | Consultar progresso de quests FTB sem escrita e receitas efetivas do servidor | Contratos e implementações read-only concluídos; validação runtime ATM10 pendente |
 | 12 | UI no cliente MCP (ex.: VS Code/Claude); sem suporte, oferecer ações/informações em texto e perguntar se abre o navegador | Planejada |
 | 13 | Validar coexistência com ATM10 e outros conjuntos representativos | Fase final; pendente |
-| 14 | Milestone 1: construção por schematic | Próxima etapa; ainda não implementada |
+| 14 | Milestone 1: construção por schematic | Próxima etapa; ainda não implementada; desenho de autorização única em `docs/schematic-construction-design.md` |
 
 
 ### Etapa 4 concluída: inspeção de um bloco

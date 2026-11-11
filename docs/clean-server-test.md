@@ -119,9 +119,13 @@ console:
 ```text
 /minecraftaibridge schem list
 /minecraftaibridge schem search Runtime Test Fixture
+/minecraftaibridge schem search missingmod
 /minecraftaibridge schem info schematic-catalog-fixture.schem
+/minecraftaibridge schem info schematic-catalog-v3.schem
+/minecraftaibridge schem info schematic-catalog-unknown.schem
 /minecraftaibridge schem materials schematic-catalog-fixture.schem
 /minecraftaibridge schem materials schematic-catalog-unknown.schem
+/minecraftaibridge schem materials page 0 schematic-catalog-unknown.schem
 ```
 
 Confirme o manifesto (formato, tamanho, SHA-256, dimensões e contagens), a
@@ -131,3 +135,87 @@ entities e líquidos na fixture conhecida. Esses comandos não alteram o mundo.
 Registre a saída literal e compare o SHA-256 do JAR instalado com o artefato
 de build. Não inicie ATM10 nem substitua o JAR enquanto qualquer servidor
 estiver usando a pasta `mods`.
+
+### Execução observada em 2026-11-11
+
+JAR carregado pelo servidor isolado e artefato de build: SHA-256
+`B39787FF793386D6CF876EFC9524034C0313E5F6AF32F7F57ED3F8A00FD2FC05`.
+A fixture v3 foi criada dos bytes base64 já versionados em
+`src/test/resources/schematics/sponge-v3.schem.b64`; SHA-256 do arquivo
+descomprimido em `schematics`: `89e09a474d6da382c76d0b5500dc105b70134d49809546c67ebf402542342fa2`.
+
+Saída literal do console dedicado para catálogo e busca:
+
+```text
+[11:05:45] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[11:05:45] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-fixture.schem format=sponge_schematic_v2 size_bytes=285 sha256=3bd9df471d21a7b903a380640cdd8820cce0914b997e788b1b624875745e6781 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[11:05:45] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-unknown.schem format=sponge_schematic_v2 size_bytes=179 sha256=eadf6e12735f7c0d9dc17cf4e5e857565d45b830c885c5503e9ef5b6d7bd4e96 dimensions=1x1x1 blocks=1 non_air=1 types=1 status=ready
+[11:05:45] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-v3.schem format=sponge_schematic_v3 size_bytes=287 sha256=89e09a474d6da382c76d0b5500dc105b70134d49809546c67ebf402542342fa2 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[11:05:45] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic files: 3
+[11:06:10] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[11:06:10] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-fixture.schem format=sponge_schematic_v2 size_bytes=285 sha256=3bd9df471d21a7b903a380640cdd8820cce0914b997e788b1b624875745e6781 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[11:06:10] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-v3.schem format=sponge_schematic_v3 size_bytes=287 sha256=89e09a474d6da382c76d0b5500dc105b70134d49809546c67ebf402542342fa2 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[11:06:10] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic files: 2
+[11:06:35] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[11:06:35] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-unknown.schem format=sponge_schematic_v2 size_bytes=179 sha256=eadf6e12735f7c0d9dc17cf4e5e857565d45b830c885c5503e9ef5b6d7bd4e96 dimensions=1x1x1 blocks=1 non_air=1 types=1 status=ready
+[11:06:35] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic files: 1
+[11:07:00] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[11:07:01] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-fixture.schem format=sponge_schematic_v2 size_bytes=285 sha256=3bd9df471d21a7b903a380640cdd8820cce0914b997e788b1b624875745e6781 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[11:07:01] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic files: 1
+[11:07:26] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[11:07:26] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-v3.schem format=sponge_schematic_v3 size_bytes=287 sha256=89e09a474d6da382c76d0b5500dc105b70134d49809546c67ebf402542342fa2 dimensions=2x1x2 blocks=4 non_air=3 types=3 status=ready
+[11:07:26] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic files: 1
+[11:07:51] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic request accepted; results will follow.
+[11:07:51] [Server thread/INFO] [minecraft/MinecraftServer]: schematic-catalog-unknown.schem format=sponge_schematic_v2 size_bytes=179 sha256=eadf6e12735f7c0d9dc17cf4e5e857565d45b830c885c5503e9ef5b6d7bd4e96 dimensions=1x1x1 blocks=1 non_air=1 types=1 status=ready
+[11:07:51] [Server thread/INFO] [minecraft/MinecraftServer]: Schematic files: 1
+```
+
+O comando `materials schematic-catalog-fixture.schem`, digitado por jogador,
+reportou os itens e avisos a seguir. As quebras de linha foram normalizadas
+para refletir a saída do chat sem o wrapping visual da janela:
+
+```text
+Schematic request accepted; results will follow.
+Materials for schematic-catalog-fixture.schem (inventory subtraction informational):
+Item minecraft:chest required=1 in_inventory=0 missing=1 blocks=minecraft:chest[facing=north,type=single,waterlogged=false] x1
+Item minecraft:stone required=1 in_inventory=0 missing=1 blocks=minecraft:stone x1
+Needs attention: minecraft:water[level=0] at 0,0,1 (liquid, no_placement_item).
+Needs attention: minecraft:chest[facing=north,type=single,waterlogged=false] at 1,0,1 (block_entity).
+Attention entries=2 block_entities_without_position=0 entities=0
+```
+
+O comando `materials schematic-catalog-unknown.schem`, também digitado por
+jogador, recusou o relatório inteiro e listou o ID ausente. Nenhum material foi
+calculado:
+
+```text
+Schematic request accepted; results will follow.
+Needs attention: materials refused because the server registry is missing 1 block type(s). No materials were calculated. Unknown block page 1 of 1:
+Needs attention: unknown block missingmod:not_real_block x1.
+```
+
+As respostas abaixo foram observadas no chat in-game em 2026-11-11; as quebras
+de linha foram normalizadas para remover o wrapping visual:
+
+```text
+Schematic request accepted; results will follow.
+Needs attention: materials refused because the server registry is missing 1 block type(s). No materials were calculated. Unknown block page 1 of 1:
+Needs attention: unknown block missingmod:not_real_block x1.
+```
+
+O bloco desconhecido permaneceu em **Needs attention** e o relatório de
+materiais foi recusado sem calcular itens.
+
+```text
+Schematic request accepted; results will follow.
+Materials for schematic-catalog-v3.schem (inventory subtraction informational):
+Item minecraft:chest required=1 in_inventory=0 missing=1 blocks=minecraft:chest[facing=north,type=single,waterlogged=false] x1
+Item minecraft:stone required=1 in_inventory=0 missing=1 blocks=minecraft:stone x1
+Needs attention: minecraft:water[level=0] at 0,0,1 (liquid, No_placement_item).
+Needs attention: minecraft:chest[facing=north,type=single,waterlogged=false] at 1,0,1 (block_entity).
+Attention entries=2 block_entities_without_position=0 entities=0
+```
+
+O fluxo consultou a página 1 de 1 da fixture desconhecida e materiais da
+fixture Sponge v3. Todos os comandos realizados são somente leitura e não
+colocaram blocos.

@@ -9,6 +9,7 @@ npm run build
 npm run smoke:mcp
 .\gradlew.bat test
 .\gradlew.bat build
+.\gradlew.bat runGameTestServer
 .\gradlew.bat runServer
 .\gradlew.bat runClient
 ```
@@ -52,6 +53,10 @@ não suportados pelo catálogo Java.
 
 `runServer` usa um diretório de execução de desenvolvimento e pode exigir
 aceitação da EULA. Não automatize aceite para uma instalação de produção.
+
+`runGameTestServer` executa os testes reais de `BlockState` em NeoForge; sua
+configuração usa `run/gameTestServer` e porta efêmera para não interferir no
+servidor limpo que pode estar ativo em `test-environment`.
 
 ## Ciclo rápido e compatibilidade
 
