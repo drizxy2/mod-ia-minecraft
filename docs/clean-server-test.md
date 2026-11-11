@@ -107,3 +107,27 @@ Para validar a etapa 5, entre no servidor isolado e chame
 `get_player_region` (informe o nome se houver mais de um jogador). Confirme o
 centro em torno do bloco atual do jogador, até 75 posições, estados por
 posição e que nenhuma posição em chunk não carregado provocou carregamento.
+
+## Catálogo Java de schematics
+
+Use um fixture sintético criado para testes em
+`test-environment/neoforge-1.21.1-21.1.215/schematics`; não copie arquivos da
+pasta pessoal de schematics. Depois de confirmar que o servidor está parado,
+atualize o JAR pelo script documentado, inicie o servidor limpo e execute no
+console:
+
+```text
+/minecraftaibridge schem list
+/minecraftaibridge schem search Runtime Test Fixture
+/minecraftaibridge schem info schematic-catalog-fixture.schem
+/minecraftaibridge schem materials schematic-catalog-fixture.schem
+/minecraftaibridge schem materials schematic-catalog-unknown.schem
+```
+
+Confirme o manifesto (formato, tamanho, SHA-256, dimensões e contagens), a
+busca por metadados, a recusa/listagem do ID ausente na fixture
+`schematic-catalog-unknown.schem` e os avisos “Needs attention” para block
+entities e líquidos na fixture conhecida. Esses comandos não alteram o mundo.
+Registre a saída literal e compare o SHA-256 do JAR instalado com o artefato
+de build. Não inicie ATM10 nem substitua o JAR enquanto qualquer servidor
+estiver usando a pasta `mods`.
