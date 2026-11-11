@@ -91,8 +91,8 @@ ou mods não são sobrescritas.
 
 ## Regra de arquitetura
 
-`docs/architecture.md` será atualizado em commit separado para a exceção
-estrita do executor aprovado. A substituição autorizada é:
+`docs/architecture.md` registra em commit separado a exceção estrita do
+executor aprovado. A regra substituta é:
 
 > O mod não autentica confirmações em conversa e não permite colocar blocos ou
 > definir estados arbitrariamente. A única exceção é `apply_schematic_plan`,
