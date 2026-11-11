@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "minecraft-ai-bridge": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}\\apps\\mcp-server\\dist\\index.js"],
+      "env": {
+        "MINECRAFT_BRIDGE_TOKEN": "${env:MINECRAFT_BRIDGE_TOKEN}"
+      }
+    }
+  }
+}

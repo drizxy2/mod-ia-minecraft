@@ -1,0 +1,49 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "request": "launch",
+      "name": "Client",
+      "presentation": {
+        "group": "Mod Development - minecraft-ai-bridge",
+        "order": 0
+      },
+      "projectName": "minecraft-ai-bridge",
+      "mainClass": "net.neoforged.devlaunch.Main",
+      "args": [
+        "@${workspaceFolder}\\build\\moddev\\clientRunProgramArgs.txt"
+      ],
+      "vmArgs": [
+        "@${workspaceFolder}\\build\\moddev\\clientRunVmArgs.txt",
+        "-Dfml.modFolders\u003dminecraftaibridge%%${workspaceFolder}\\bin\\main"
+      ],
+      "cwd": "${workspaceFolder}\\run",
+      "env": {},
+      "console": "internalConsole",
+      "shortenCommandLine": "none"
+    },
+    {
+      "type": "java",
+      "request": "launch",
+      "name": "Server",
+      "presentation": {
+        "group": "Mod Development - minecraft-ai-bridge",
+        "order": 1
+      },
+      "projectName": "minecraft-ai-bridge",
+      "mainClass": "net.neoforged.devlaunch.Main",
+      "args": [
+        "@${workspaceFolder}\\build\\moddev\\serverRunProgramArgs.txt"
+      ],
+      "vmArgs": [
+        "@${workspaceFolder}\\build\\moddev\\serverRunVmArgs.txt",
+        "-Dfml.modFolders\u003dminecraftaibridge%%${workspaceFolder}\\bin\\main"
+      ],
+      "cwd": "${workspaceFolder}\\run",
+      "env": {},
+      "console": "internalConsole",
+      "shortenCommandLine": "none"
+    }
+  ]
+}
