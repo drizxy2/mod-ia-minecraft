@@ -72,3 +72,11 @@ Dry-run do Mod IA: 28 itens pareados, 10 marcados e 18 desmarcados; a página pe
 - Caminhos locais foram removidos do guia de instalação; o exemplo de protocolo usa `<username>` como placeholder explicado e continua sendo JSON válido.
 - `git diff --check`: passou. Testes de aplicação não executados (alterações somente documentais).
 - Pendente: validação do usuário; sincronização live do Notion não executada conforme a regra de escopo.
+
+## Sanitização do histórico público — 2026-12-01
+
+- Estado: Implementado (aguardando teste).
+- .vscode/launch.json, .vscode/mcp.json e as instruções de instalação usam referências portáveis ao workspace/repositório.
+- O dry-run do Mod IA não planejou alterações; a sincronização live do Notion não foi executada.
+- O histórico alcançável da branch foi sanitizado; verificações de JSON, diff e histórico passaram.
+- Testes da aplicação e build não foram executados; syncEnabled:false permanece na configuração compartilhada.

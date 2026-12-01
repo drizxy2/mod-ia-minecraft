@@ -29,6 +29,9 @@ npm run smoke:mcp
 .\gradlew.bat build
 ```
 
+As configurações de execução do VS Code usam `${workspaceFolder}` para localizar
+os argumentos gerados pelo Gradle sem depender do caminho local do clone.
+
 O JAR será criado em `build\libs`. Para o servidor limpo isolado, use
 `.\scripts\update-test-server-mod.ps1`; o script recompila, só atualiza quando
 a porta do servidor estiver livre e confirma a cópia por SHA-256. Para outras
@@ -45,9 +48,9 @@ não prova compatibilidade com todos os packs.
 
 Defina `MINECRAFT_BRIDGE_TOKEN` como segredo aleatório com pelo menos 32
 caracteres tanto para o MCP server quanto para o processo Minecraft. O
-`.vscode/mcp.json` lê `${env:MINECRAFT_BRIDGE_TOKEN}` e usa o caminho absoluto
-do projeto para compatibilidade com o Copilot harness, que não aceita
-`${input:...}` nem `${workspaceFolder}` nessa configuração. Defina a variável
+`.vscode/mcp.json` lê `${env:MINECRAFT_BRIDGE_TOKEN}` e usa `${workspaceFolder}`
+para localizar o servidor MCP compilado a partir da raiz do workspace. Compile o
+servidor antes de iniciar essa configuração. Defina a variável
 no ambiente do usuário antes de abrir o VS Code e reinicie completamente o VS
 Code e o launcher Minecraft para que ambos herdem o valor. Nunca salve o token
 nos arquivos do projeto, no Git ou em capturas.
