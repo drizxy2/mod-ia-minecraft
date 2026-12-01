@@ -1,63 +1,74 @@
-# Status — Mod IA
+# Status — Mod IA (proposta)
 
-Atualizado em 2026-11-30. Os marcos concluídos anteriormente foram preservados.
+## Milestone 1: Construir a partir de schematics
+- [x] Buscar schematic pronta na pasta de schematics
+- [x] Calcular materiais necessários
+- [x] Conferir a entrega dos blocos pelo jogador
+- [ ] HUD de posicionamento
+- [x] Construção aprovada, limitada por tick, com desfazer (validada só em GameTests sintéticos; falta teste ao vivo)
+- [ ] Download automático de schematics (o download manual existe, exige configuração e confirmação)
 
-## Roadmap
+## Milestone 2: Configurações do mod
+- [ ] Opção ativável para a IA assumir o controle e tentar por conta própria
 
-### 1. Consultas seguras ao estado do servidor
-- [x] Ferramentas MCP tipadas e contratos de leitura cobertos pelos testes automatizados.
-- [x] Status, mundo e uma página de receitas responderam pela ponte MCP ao servidor dedicado limpo.
-- [ ] Validar conteúdo das receitas e quests no ATM10.
+## Roadmap (plano do Copilot, ATM10 primeiro)
+- [x] 1. Consultas seguras ao estado do servidor (testado em servidor NeoForge limpo, ainda não no ATM10)
+- [ ] 2. Schematics: prévia, download, proposta e construção aprovada (detalhado no Milestone 1)
+- [ ] 3. Quebrar blocos com confirmação explícita no chat (break_block atua em 1 bloco por chamada; falta teste real)
+- [ ] 4. Validar quests e receitas do pack (decisão: não testar no ATM10 por causa do tempo de carregamento; usar servidor com a mesma versão do NeoForge/jogo. Receitas e quests do pack ficam sem validação real)
+- [ ] 5. Testar compatibilidade com outros modpacks
+- [ ] 6. Planejamento persistente, NPC/controle do jogador, AE2/Refined Storage e operações mais completas
 
-### 2. Schematics: prévia, download, proposta e construção aprovada
-- [x] Prévia e cálculo de materiais cobertos por testes automatizados.
-- [x] Download restrito, confirmação explícita, validação e recusa de destinos inválidos cobertos por testes locais.
-- [x] Proposta sem escrita, aprovação no jogo, construção limitada por tick e desfazer cobertos por GameTests.
-- [x] Prévia de `JapaneseTreeNP60.schem` via MCP: 80×60×38, 10.936 blocos não-ar.
-- [x] Consulta de materiais da fixture `schematic-catalog-fixture.schem` via servidor dedicado.
-- [ ] Validar construção aprovada dessa schematic em runtime; a proposta ao vivo foi recusada pela configuração desativada.
-- [ ] Inspeção visual manual do HUD de posicionamento.
-- [ ] Download automático: permanece fora do comportamento atual; downloads MCP exigem configuração e confirmação explícita.
+## Fase de testes (2026-11-30)
+- [x] Builds e testes automatizados: 33 testes MCP, 10 JUnit, 14/14 GameTests
+- [x] Ponte no servidor dedicado limpo: status, mundo, receitas, entrada inválida e writes desativados
+- [x] Prévia de schematic real (JapaneseTreeNP60.schem, 80×60×38, 10.936 blocos, 16 tipos)
+- [x] MCP ao vivo no servidor local (mundo descartável, 18 tools): proposta recusada por volume e proposta sintética 1×1×1 mantida como PROPOSED sem escrita
+- [x] Download: desativado recusa, HTTP recusado (insecure_url), domínio não permitido recusado e URL malformada rejeitada
+- [ ] Quests e receitas de mods tecnológicos (adiado: sem ATM10 por enquanto, testes na mesma versão do NeoForge/jogo)
+- [ ] Verificação visual do HUD em mundo descartável
+- [ ] Confirmação de break_block com alvo exato, ao vivo
+- [ ] Proposta aprovada e construção/undo ao vivo de uma schematic pequena e construível (GameTests só cobriram planos sintéticos)
+- [ ] Materiais ausentes/parciais/completos comparados com o inventário real
+- [ ] Download com URL HTTPS de domínio permitido e recusa por falta de confirmação
+- [ ] Compatibilidade com outros modpacks
+- [ ] Decisão de design: reintroduzir escrita em lote de 8 blocos? (hoje removida do código)
+- [ ] Decisão de design: o limite de construção (4.096 blocos de volume) recusa a JapaneseTreeNP60 (182.400); aumentar o limite, construir por recortes ou aceitar só schematics pequenas?
+- [ ] Investigar as 26 ocorrências "Needs attention" nos materiais da JapaneseTreeNP60
 
-### 3. Quebrar blocos com confirmação explícita no chat
-- [x] `break_block` atua em um bloco por chamada; `allowBreakBlock` começa desativado.
-- [x] Ponte ao vivo recusou a chamada com `writes_disabled` enquanto a escrita estava desativada.
-- [ ] Testar no jogo, em mundo descartável, a recusa sem confirmação e a execução após confirmação do alvo exato.
-- Limitação conhecida: o mod não consegue verificar a confirmação textual na conversa.
+## Resultados verificados
 
-### 4. Validar quests e receitas no ATM10
-- [ ] Ainda sem validação runtime no ATM10. Os testes de contrato não confirmam conteúdo ou compatibilidade do pack.
+Construção aprovada, limitada por tick, com desfazer: validada só em GameTests sintéticos; falta teste ao vivo.
 
-### 5. Testar compatibilidade com outros modpacks
-- [ ] Pendente; não inferir compatibilidade além das combinações efetivamente testadas.
+O download manual existe e exige configuração e confirmação; o download automático continua desativado.
 
-### 6. Planejamento persistente, NPC/controle do jogador, AE2/Refined Storage e operações completas
-- [ ] Planejamento/diário persistente, NPC, controle do jogador, integração com redes de armazenamento e operações completas não estão implementados.
-- [ ] Scripts do pack são dados não confiáveis e não são executados.
+As consultas seguras foram testadas em servidor NeoForge limpo, ainda não no ATM10.
 
-## Marcos anteriores preservados
-- [x] Buscar schematic pronta na pasta de schematics.
-- [x] Calcular materiais necessários.
-- [x] Conferir a entrega dos blocos pelo jogador.
-- [x] Construção aprovada com desfazer, limitada por fatias/tick (não é uma escrita MCP instantânea).
-- [ ] HUD de posicionamento validado visualmente.
-- [ ] Download automático de schematics.
+`break_block` atua em um bloco por chamada; a confirmação textual na conversa não é comprovada pelo servidor.
 
-## Verificação desta rodada
-- `npm test`: 33 testes passaram; inclui regressões para ferramenta inexistente, payload malformado/acima de 8 KiB e reconexão WebSocket.
-- `npm run build` e `npm run smoke:mcp`: passaram; o smoke lista as ferramentas e confirma explicitamente a ausência de mod conectado.
-- `.\gradlew.bat test --no-daemon`: 10 testes JUnit, 0 falhas/erros e 1 ignorado.
-- `.\gradlew.bat build --no-daemon`: passou.
-- `.\gradlew.bat runGameTestServer --no-daemon`: 14/14 GameTests passaram; houve 8 avisos de terminal/ambiguidade de comandos/schemas de URLs de assets.
-- Smoke runtime no servidor dedicado limpo: `node dist\index.js` e `pwsh.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts\start-test-server.ps1`; MCP conectou e status/mundo/receitas responderam. Receita: página 0 de 2 itens, total 1.290; quests: `quests_unavailable`; escrita de bloco: `writes_disabled`; proposta: `schematic_build_disabled`; entrada inválida: rejeitada com MCP `-32602`.
-- JAR de build `build/libs/minecraftaibridge-0.1.0.jar`, SHA-256: `859E0A716186DBDE2512E684165CBB211465F4BBCFB21CDBF12592D94CB72681`.
-- MCP `apps/mcp-server/dist/index.js`, SHA-256: `57480E30D2FA6B033419F85503854436BBB46F5052A019D62F4F3B214C1329EE`.
-- Build e JAR instalado no servidor limpo tiveram o mesmo SHA-256. Servidor e MCP foram encerrados; portas 25565/8765 ficaram livres.
-- Nenhuma ferramenta MCP aceitou escrita. Arquivos de região/entidades do mundo de teste mudaram durante inicialização/encerramento normal; o mundo descartável não ficou byte-a-byte inalterado. Nenhum mundo ATM10 ou de usuário foi iniciado.
-- O servidor limpo tem EULA já aceita (`eula=true`); isso não valida o ATM10.
-- `scripts/sync-notion.ps1` não existe no repositório; nenhum dry-run ou sincronização Notion foi realizado.
+Builds e testes automatizados: 33 testes MCP, 10 JUnit, 14/14 GameTests.
 
-## Divergências importantes
-- O fluxo genérico de escrita em lote de 8 blocos não existe na versão atual; foi removido. `break_block` quebra um bloco por chamada. Construção em lote só ocorre por schematic aprovada no jogo, com limite configurável de volume de até 4096 e blocos por tick.
-- A ferramenta de download de schematic existe, mas é local, restrita e exige confirmação; download automático não existe.
-- Quests e receitas têm integração/contratos no código, mas não foram validadas no ATM10.
+Ponte no servidor dedicado limpo: status, mundo, receitas, entrada inválida e writes desativados.
+
+Prévia de schematic real (`JapaneseTreeNP60.schem`, 80×60×38, 10.936 blocos, 16 tipos).
+
+MCP ao vivo no servidor local (mundo descartável, 18 tools): proposta recusada por volume e proposta sintética 1×1×1 mantida como `PROPOSED` sem escrita.
+
+Download: desativado recusa, HTTP recusado (`insecure_url`), domínio não permitido recusado e URL malformada rejeitada.
+
+## Decisões de design pendentes
+
+decisão de design: pendente — reintroduzir escrita em lote de 8 blocos? (hoje removida do código).
+
+decisão de design: pendente — o limite de construção (4.096 blocos de volume) recusa a JapaneseTreeNP60 (182.400); aumentar o limite, construir por recortes ou aceitar só schematics pequenas?
+
+## Reconciliação do Notion — 2026-12-01
+
+Dry-run do Mod IA: 28 itens pareados, 10 marcados e 18 desmarcados; a página permaneceu em 21/44 (47%). Zero alterações de checkbox, zero adições e painel sem alteração. Itens adicionais existentes no Notion foram preservados. A sincronização real não foi executada; o projeto permanece desativado na configuração compartilhada.
+
+## Higienização da documentação — 2026-12-01
+
+- Estado desta alteração: Implementado (aguardando teste).
+- Caminhos locais foram removidos do guia de instalação; o exemplo de protocolo usa `<username>` como placeholder explicado e continua sendo JSON válido.
+- `git diff --check`: passou. Testes de aplicação não executados (alterações somente documentais).
+- Pendente: validação do usuário; sincronização live do Notion não executada conforme a regra de escopo.

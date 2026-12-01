@@ -21,7 +21,7 @@ Mantenha mundos de teste separados dos mundos de produção.
 ## Construir
 
 ```powershell
-# Execute os comandos a partir da raiz do repositório clonado.
+# Execute os comandos a partir da raiz clonada do repositório.
 npm install
 npm test
 npm run build
