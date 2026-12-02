@@ -625,7 +625,7 @@
             "invalid_file_name", "file_not_found", "file_not_regular", "path_outside_directory",
             "unsupported_format", "file_too_large", "invalid_schematic", "limits_exceeded",
             "invalid_dimension", "dimension_not_found", "invalid_transform", "invalid_plan",
-            "schematic_build_disabled", "plan_not_ready", "volume_exceeds_configured_limit",
+            "schematic_build_disabled", "plan_not_ready",
             "build_history_full", "too_many_pending_proposals", "build_not_found",
             "internal_error", "response_too_large", null
           ]
@@ -652,7 +652,7 @@
         "mirror": { "enum": ["none", "x", "z"] },
         "replace": { "type": "boolean" },
         "size": { "$ref": "#/$defs/schematicDimensions" },
-        "volume": { "type": "integer", "minimum": 1, "maximum": 4096 },
+        "volume": { "type": "integer", "minimum": 1 },
         "unchangedCount": { "type": "integer", "minimum": 0 },
         "conflictCount": { "type": "integer", "minimum": 0 },
         "needsAttentionCount": { "type": "integer", "minimum": 0 },

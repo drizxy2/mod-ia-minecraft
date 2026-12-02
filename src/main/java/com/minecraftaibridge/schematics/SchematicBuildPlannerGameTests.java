@@ -1,6 +1,7 @@
 package com.minecraftaibridge.schematics;
 
 import com.minecraftaibridge.MinecraftAIBridge;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -237,7 +238,7 @@ public final class SchematicBuildPlannerGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void enforcesVolumeLimitAndIgnoresSchematicAir(GameTestHelper helper) {
+    public static void plansLargeVolumeAndIgnoresSchematicAir(GameTestHelper helper) {
         Registry<Block> blocks = helper.getLevel().registryAccess().registryOrThrow(Registries.BLOCK);
         TestWorld world = new TestWorld();
         BlockPos target = new BlockPos(10, 64, -5);
@@ -254,27 +255,29 @@ public final class SchematicBuildPlannerGameTests {
                 air, blocks, world, new SchematicTransform.Position(10, 64, -5),
                 SchematicTransform.Rotation.NONE, SchematicTransform.Mirror.NONE, false
         );
-        SchematicDocument tooLarge = document(
-                new SchematicTransform.Size(SchematicBuildPlanner.MAX_PLAN_VOLUME + 1, 1, 1),
-                List.of(entry("minecraft:stone")),
-                new int[SchematicBuildPlanner.MAX_PLAN_VOLUME + 1],
+        int volume = 80 * 60 * 38;
+        int[] paletteIndices = new int[volume];
+        Arrays.fill(paletteIndices, 1);
+        paletteIndices[0] = 0;
+        SchematicDocument large = document(
+                new SchematicTransform.Size(80, 60, 38),
+                List.of(entry("minecraft:stone"), entry("minecraft:air")),
+                paletteIndices,
                 new BitSet(),
                 0,
                 0
         );
-        boolean rejected = false;
-        try {
-            SchematicBuildPlanner.create(
-                    tooLarge, blocks, world, new SchematicTransform.Position(10, 64, -5),
-                    SchematicTransform.Rotation.NONE, SchematicTransform.Mirror.NONE, false
-            );
-        } catch (IllegalArgumentException exception) {
-            rejected = exception.getMessage().contains("exceeds the plan limit");
-        }
+        world.states.remove(target);
+        SchematicBuildPlan largePlan = SchematicBuildPlanner.create(
+                large, blocks, world, new SchematicTransform.Position(10, 64, -5),
+                SchematicTransform.Rotation.NONE, SchematicTransform.Mirror.NONE, false
+        );
 
         helper.assertTrue(airPlan.preflightPassed() && airPlan.changes().isEmpty(),
                 "Schematic air must not clear an occupied destination.");
-        helper.assertTrue(rejected, "Volumes above the fixed preflight limit must be refused.");
+        helper.assertTrue(largePlan.preflightPassed() && largePlan.volume() == 182400
+                        && largePlan.changes().size() == 1,
+                "A 182,400-block schematic volume must be planned without a fixed volume refusal.");
         helper.succeed();
     }
 

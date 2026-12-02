@@ -358,7 +358,9 @@ code `0`. O JAR build e instalado em `mods` tem SHA-256
 `E0A1FC2AD62C34AE49A5DF849C925D78BB85A8E880E9067A4E648D0FDF9133BB`.
 O servidor carregou o mod e registrou `Done`. A configuração server-side
 observada foi `allowSchematicBuild=false`,
-`allowSchematicBuildWithoutClaims=false`, volume `4096` e `16` blocos/tick.
+`allowSchematicBuildWithoutClaims=false`, volume máximo `4096` e `16`
+blocos/tick. Essa execução documenta a implementação anterior à remoção do
+limite e não representa o comportamento atual.
 
 A saída literal dos comandos enviados em sequência:
 
@@ -468,6 +470,11 @@ Com o JAR `859E0A716186DBDE2512E684165CBB211465F4BBCFB21CDBF12592D94CB72681`,
 RCON desativado e servidor restrito a loopback, foram executados `schem info`,
 `schem materials` e `build plan` na origem `0,64,0`. Materiais reportou
 inventário indisponível (console) e 26 entradas Needs attention para
-block entities de campfire. O plano foi recusado porque o volume excede o
-limite de 4096; nenhuma proposta ou escrita ocorreu, e nenhum chunk foi
-forçado. Servidor filho encerrado normalmente (exit code 0).
+block entities de campfire. O plano foi recusado porque o volume excedia o
+limite de 4096 daquela versão; nenhuma proposta ou escrita ocorreu, e nenhum
+chunk foi forçado. Servidor filho encerrado normalmente (exit code 0).
+
+Em 2026-12-02, o limite fixo de volume foi removido do código atual. Propostas
+agora mostram o volume e exigem que um operador repita a contagem no chat antes
+da aprovação. Essa mudança ainda não foi exercitada em um servidor real; ver
+`STATUS.md` e os GameTests de planejamento, confirmação e undo.

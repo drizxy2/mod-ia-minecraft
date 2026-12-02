@@ -21,7 +21,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
 public final class SchematicBuildPlanner {
-    public static final int MAX_PLAN_VOLUME = 4096;
     private static final int MAX_DIAGNOSTICS = 100;
     private static final int MAX_REPLACEMENT_DETAILS = 100;
 
@@ -93,11 +92,6 @@ public final class SchematicBuildPlanner {
             throw new IllegalArgumentException("Build plan inputs must be present.");
         }
         int volume = document.dimensions().volume();
-        if (volume > MAX_PLAN_VOLUME) {
-            throw new IllegalArgumentException(
-                    "schematic volume " + volume + " exceeds the plan limit " + MAX_PLAN_VOLUME + "."
-            );
-        }
         SchematicTransform.Size schematicSize = new SchematicTransform.Size(
                 document.dimensions().x(),
                 document.dimensions().y(),

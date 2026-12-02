@@ -99,7 +99,9 @@ public final class SchematicCommands {
                                 .then(Commands.literal("propose").then(buildArguments(true)))
                                 .then(Commands.literal("approve")
                                         .then(Commands.argument("id", StringArgumentType.word())
-                                                .executes(SchematicCommands::approveBuild)))
+                                                .then(Commands.argument(
+                                                        "volume", IntegerArgumentType.integer(1)
+                                                ).executes(SchematicCommands::approveBuild))))
                                 .then(Commands.literal("cancel")
                                         .then(Commands.argument("id", StringArgumentType.word())
                                                 .executes(SchematicCommands::cancelBuild)))
@@ -187,8 +189,10 @@ public final class SchematicCommands {
             }
             sendBuildPlan(commandSource, plan);
             if (proposal) {
-                if (!plan.preflightPassed()) {
-                    commandSource.sendFailure(Component.literal("Build proposal refused: plan is blocked."));
+                if (!plan.proposalReady()) {
+                    commandSource.sendFailure(Component.literal(
+                            "Build proposal refused: plan has conflicts or no supported changes."
+                    ));
                     return;
                 }
                 SchematicBuildService.Result result =
@@ -206,9 +210,10 @@ public final class SchematicCommands {
             return 0;
         }
         String id = StringArgumentType.getString(context, "id");
+        int volume = IntegerArgumentType.getInteger(context, "volume");
         return sendBuildServiceResult(
                 source,
-                SchematicBuildService.forServer(source.getServer()).approve(player, id)
+                SchematicBuildService.forServer(source.getServer()).approve(player, id, volume)
         );
     }
 
@@ -379,7 +384,9 @@ public final class SchematicCommands {
                         + " volume=" + plan.volume()
         ), false);
         source.sendSuccess(() -> Component.literal(
-                "Preflight=" + (plan.preflightPassed() ? "ready" : "blocked")
+                "Preflight=" + (plan.preflightPassed()
+                        ? "ready"
+                        : plan.proposalReady() ? "ready_with_attention" : "blocked")
                         + " changes=" + plan.changes().size()
                         + " unchanged=" + plan.unchangedCount()
                         + " conflicts=" + plan.conflictCount()

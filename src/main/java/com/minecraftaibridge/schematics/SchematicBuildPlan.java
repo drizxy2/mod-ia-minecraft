@@ -61,4 +61,8 @@ public record SchematicBuildPlan(
     public boolean preflightPassed() {
         return conflictCount == 0 && needsAttentionCount == 0;
     }
+
+    public boolean proposalReady() {
+        return conflictCount == 0 && !changes.isEmpty();
+    }
 }

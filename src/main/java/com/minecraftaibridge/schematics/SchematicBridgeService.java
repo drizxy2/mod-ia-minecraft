@@ -281,10 +281,7 @@ public final class SchematicBridgeService {
                     request.replace()
             );
         } catch (IllegalArgumentException exception) {
-            String code = document.dimensions().volume() > SchematicBuildPlanner.MAX_PLAN_VOLUME
-                    ? "limits_exceeded"
-                    : "invalid_plan";
-            response.accept(buildError(request.operation(), code));
+            response.accept(buildError(request.operation(), "invalid_plan"));
             return;
         }
 

@@ -28,14 +28,12 @@ public final class SchematicBuildService {
 
     public record Settings(
             boolean enabled,
-            int maxVolume,
             int blocksPerTick,
             boolean allowWithoutClaims
     ) {
         static Settings configured() {
             return new Settings(
                     BridgeConfig.ALLOW_SCHEMATIC_BUILD.get(),
-                    BridgeConfig.MAX_SCHEMATIC_BUILD_VOLUME.get(),
                     BridgeConfig.SCHEMATIC_BUILD_BLOCKS_PER_TICK.get(),
                     BridgeConfig.ALLOW_SCHEMATIC_BUILD_WITHOUT_CLAIMS.get()
             );
@@ -118,11 +116,8 @@ public final class SchematicBuildService {
         if (!current.enabled()) {
             return Result.refused("schematic_build_disabled");
         }
-        if (plan == null || !plan.preflightPassed() || plan.changes().isEmpty()) {
+        if (plan == null || !plan.proposalReady()) {
             return Result.refused("plan_not_ready");
-        }
-        if (plan.volume() > current.maxVolume()) {
-            return Result.refused("volume_exceeds_configured_limit");
         }
         if (journal.records().size() >= MAX_JOURNAL_RECORDS) {
             return Result.refused("build_history_full");
@@ -139,12 +134,15 @@ public final class SchematicBuildService {
         proposals.put(id, new Proposal(plan, expiresAt));
         terminalProposals.remove(id);
         return Result.proposed(
-                "id=" + id + " hash=sha256:" + plan.hash() + " expires_at_tick=" + expiresAt,
+                "id=" + id + " volume=" + plan.volume()
+                        + " changes=" + plan.changes().size()
+                        + " confirm_volume=" + plan.volume()
+                        + " hash=sha256:" + plan.hash() + " expires_at_tick=" + expiresAt,
                 id
         );
     }
 
-    Result approve(ServerPlayer player, String id) {
+    Result approve(ServerPlayer player, String id, int confirmedVolume) {
         if (player == null || player.isRemoved()) {
             return Result.refused("operator_unavailable");
         }
@@ -162,12 +160,12 @@ public final class SchematicBuildService {
         }
 
         Settings current = settings.get();
+        SchematicBuildPlan plan = proposal.plan();
+        if (confirmedVolume != plan.volume()) {
+            return Result.refused("confirmation_count_mismatch expected=" + plan.volume());
+        }
         if (!current.enabled()) {
             return Result.refused("schematic_build_disabled");
-        }
-        SchematicBuildPlan plan = proposal.plan();
-        if (plan.volume() > current.maxVolume()) {
-            return Result.refused("volume_exceeds_configured_limit");
         }
         if (journal.records().size() >= MAX_JOURNAL_RECORDS) {
             return Result.refused("build_history_full");
@@ -332,11 +330,6 @@ public final class SchematicBuildService {
         Settings current = settings.get();
         if (!current.enabled()) {
             finishBuild(record, record.appliedCount > 0 ? "PARTIAL" : "FAILED", "schematic_build_disabled");
-            buildOperators.remove(record.id);
-            return;
-        }
-        if (record.volume > current.maxVolume()) {
-            finishBuild(record, record.appliedCount > 0 ? "PARTIAL" : "FAILED", "volume_exceeds_configured_limit");
             buildOperators.remove(record.id);
             return;
         }

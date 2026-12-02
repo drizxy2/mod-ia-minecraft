@@ -123,20 +123,26 @@ permanecem exclusivamente dentro do jogo.
 gera uma prévia somente leitura. Use `none`, `cw90`, `cw180` ou `ccw90` para a
 rotação; espelho aceita `none`, `x` ou `z`. A política padrão só aceita
 destinos em ar; o sufixo `--replace` inclui substituições explícitas e mostra
-os tipos/quantidades destruídos. A v1 limita o volume do plano a 4096 blocos,
-recusa conteúdo `Needs attention`, altura/borda inválida e chunks não
+os tipos/quantidades destruídos. Não há limite fixo de volume para planejamento
+ou construção; a leitura do arquivo continua limitada a 1.000.000 de posições.
+O plano recusa conteúdo `Needs attention`, altura/borda inválida e chunks não
 carregados, sem forçar carregamento. O hash SHA-256 liga conteúdo, dimensão,
 origem, transformação e política. A prévia não escreve no mundo.
 
 `build propose` recebe os mesmos argumentos e cria uma proposta com ID e hash.
-`build approve <id>`, `build cancel <id>` e `build undo <id>` exigem um
-operador dentro do jogo; `build status <id>` é somente leitura. A configuração
-server-side `allowSchematicBuild` começa em `false`. Sem integração de claims,
-a aprovação também é recusada por padrão; `allowSchematicBuildWithoutClaims`
-precisa ser ativada explicitamente e registra um aviso. O limite padrão é
-4096 blocos por schematic e 16 blocos por tick (máximo configurável: 128).
-O executor revalida o estado, chunks carregados e proteções; undo não restaura
-posições alteradas desde a construção.
+`build propose` mostra o volume total e o número de mudanças reais. Para
+aprovar, um operador no chat do jogo deve repetir o volume exato:
+`build approve <id> <volume>`; sem essa confirmação ou com outro número nada
+é construído. Conteúdo `Needs attention` é explicitamente omitido e informado;
+as mudanças suportadas podem ser propostas, mas conflitos e planos sem mudança
+suportada continuam recusados. `build cancel <id>` e `build undo <id>` também exigem operador;
+`build status <id>` é somente leitura. A configuração server-side
+`allowSchematicBuild` começa em `false`. Sem integração de claims, a aprovação
+também é recusada por padrão; `allowSchematicBuildWithoutClaims` precisa ser
+ativada explicitamente e registra um aviso. A construção e o undo são limitados
+por tick (padrão 16 blocos, máximo configurável 128). O executor revalida o
+estado, chunks carregados e proteções; undo não restaura posições alteradas
+desde a construção.
 
 `runServer` usa um diretório de execução de desenvolvimento e pode exigir
 aceitação da EULA. Não automatize aceite para uma instalação de produção.

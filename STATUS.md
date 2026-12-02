@@ -23,7 +23,7 @@
 - [x] Builds e testes automatizados: 33 testes MCP, 10 JUnit, 14/14 GameTests
 - [x] Ponte no servidor dedicado limpo: status, mundo, receitas, entrada inválida e writes desativados
 - [x] Prévia de schematic real (JapaneseTreeNP60.schem, 80×60×38, 10.936 blocos, 16 tipos)
-- [x] MCP ao vivo no servidor local (mundo descartável, 18 tools): proposta recusada por volume e proposta sintética 1×1×1 mantida como PROPOSED sem escrita
+- [x] MCP ao vivo no servidor local (mundo descartável, 18 tools): historicamente, proposta recusada pelo limite antigo de volume; uma proposta sintética 1×1×1 ficou PROPOSED sem escrita
 - [x] Download: desativado recusa, HTTP recusado (insecure_url), domínio não permitido recusado e URL malformada rejeitada
 - [ ] Quests e receitas de mods tecnológicos (adiado: sem ATM10 por enquanto, testes na mesma versão do NeoForge/jogo)
 - [ ] Verificação visual do HUD em mundo descartável
@@ -33,7 +33,7 @@
 - [ ] Download com URL HTTPS de domínio permitido e recusa por falta de confirmação
 - [ ] Compatibilidade com outros modpacks
 - [ ] Decisão de design: reintroduzir escrita em lote de 8 blocos? (hoje removida do código)
-- [ ] Decisão de design: o limite de construção (4.096 blocos de volume) recusa a JapaneseTreeNP60 (182.400); aumentar o limite, construir por recortes ou aceitar só schematics pequenas?
+- [x] Decisão de design: não há limite fixo de volume; propostas exibem a quantidade total e exigem confirmação numérica explícita no chat. Construção e undo permanecem limitados por tick.
 - [ ] Investigar as 26 ocorrências "Needs attention" nos materiais da JapaneseTreeNP60
 
 ## Resultados verificados
@@ -52,7 +52,7 @@ Ponte no servidor dedicado limpo: status, mundo, receitas, entrada inválida e w
 
 Prévia de schematic real (`JapaneseTreeNP60.schem`, 80×60×38, 10.936 blocos, 16 tipos).
 
-MCP ao vivo no servidor local (mundo descartável, 18 tools): proposta recusada por volume e proposta sintética 1×1×1 mantida como `PROPOSED` sem escrita.
+MCP ao vivo no servidor local (mundo descartável, 18 tools): historicamente, a proposta foi recusada pelo limite antigo de volume; uma proposta sintética 1×1×1 ficou `PROPOSED` sem escrita.
 
 Download: desativado recusa, HTTP recusado (`insecure_url`), domínio não permitido recusado e URL malformada rejeitada.
 
@@ -60,7 +60,7 @@ Download: desativado recusa, HTTP recusado (`insecure_url`), domínio não permi
 
 decisão de design: pendente — reintroduzir escrita em lote de 8 blocos? (hoje removida do código).
 
-decisão de design: pendente — o limite de construção (4.096 blocos de volume) recusa a JapaneseTreeNP60 (182.400); aumentar o limite, construir por recortes ou aceitar só schematics pequenas?
+decisão adotada — sem limite fixo de volume; exigir confirmação numérica da quantidade total no chat e manter escrita/undo limitados por tick.
 
 ## Reconciliação do Notion — 2026-12-01
 
@@ -80,3 +80,17 @@ Dry-run do Mod IA: 28 itens pareados, 10 marcados e 18 desmarcados; a página pe
 - O dry-run do Mod IA não planejou alterações; a sincronização live do Notion não foi executada.
 - O histórico alcançável da branch foi sanitizado; verificações de JSON, diff e histórico passaram.
 - Testes da aplicação e build não foram executados; syncEnabled:false permanece na configuração compartilhada.
+
+## Remoção do limite fixo de volume — 2026-12-02
+
+- Estado: Implementado (aguardando teste).
+- Removido o limite de construção de 4.096 blocos do planner, executor, configuração e schemas do protocolo. O parser continua limitado a 1.000.000 posições para proteger a leitura de dados não confiáveis.
+- A proposta informa o volume total e as mudanças efetivas; `build approve <id> <volume>` exige repetição exata do volume por operador no chat. Sem confirmação ou com contagem divergente, nada é construído.
+- Schematic com conteúdo `Needs attention` pode propor apenas as mudanças suportadas, após exibir os avisos; conflitos e planos sem mudanças suportadas continuam bloqueados.
+- GameTests sintéticos: JapaneseTreeNP60 (80×60×38, volume 182.400 e 26 posições de block entity) proposta pendente, confirmação incorreta sem escrita, confirmação correta, e undo de 4.097 blocos. Estes testes não equivalem a teste ao vivo.
+- Verificação release após alinhar as versões: `.\gradlew.bat clean test runGameTestServer build --no-daemon` passou (JUnit 10, 0 falhas e 1 ignorado; GameTests 18/18); `npm test` passou (33/33); `npm run build` e `npm run smoke:mcp` passaram.
+- Artefatos regenerados fora do repositório em `..\release-0.1.0-alpha.1\`: `minecraftaibridge-0.1.0-alpha.1.jar` (SHA-256 `FD79EAC45CAC06739531F81BE6B8DC1E5F4470E70DE5456DBCE1915DCDF1CC3E`) e `minecraft-ai-bridge-mcp-0.1.0-alpha.1.zip` (SHA-256 `ACA38C583DE6F2EEA1FE4584443406D81CB74C378C683B5846D32C49C0C06328`). O pacote MCP não contém `node_modules` nem `*.test.js`; notas e `SHA256SUMS.txt` acompanham os artefatos.
+- Escopo/pendências: somente NeoForge limpo, não ATM10; quests/receitas ATM10 não validadas. `break_block`, construção e undo não foram testados ao vivo. Sem teto fixo de volume; aprovação exige confirmação numérica explícita, e construção/undo têm limite por tick.
+- Release alpha local: commit na branch e tag anotada `v0.1.0-alpha.1` locais, sem push/publicação. Não foi possível consultar tags/releases remotas devido à quota da API GitHub (402), portanto a versão é provisória e colisão remota desconhecida.
+- Estado: Implementado (aguardando teste). Falta validação em jogo real, incluindo proposta com a schematic original, aprovação/construção/undo e `break_block`; compatibilidade ATM10 e outros modpacks permanece pendente.
+- Dry-run Notion tentado anteriormente, mas o script compartilhado não foi encontrado. Sync live não executado: bloqueado pela regra permanente para alterações planejadas em Mod IA.

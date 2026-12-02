@@ -328,16 +328,19 @@ O parser Java limita arquivos a 16 MiB, NBT descomprimido a 64 MiB, volume a
 Os testes Java usam fixtures sintéticas Sponge v2/v3 e não escrevem em mundos.
 
 `/minecraftaibridge build plan` produz prévia sem escrita; `build propose`,
-`build approve <id>`, `build cancel <id>`, `build status <id>` e `build undo
-<id>` implementam a construção controlada da Fase C. A aprovação é de operador
-dentro do jogo, ligada ao hash, e nenhuma ferramenta MCP pode aprovar,
-cancelar ou desfazer. A configuração server-side `allowSchematicBuild` é
-`false` por padrão. O executor revalida estados e proteções, usa apenas chunks
-carregados, distribui escrita em ticks e persiste o diário necessário para
-desfazer sem sobrescrever estados alterados. Sem claims conhecidos, a
-construção é recusada por padrão; permitir sem claims exige configuração
-explícita e gera aviso. A HUD cliente usa o mesmo planejador e transformação,
-mostra o hash completo e envia somente uma solicitação `build propose`; a
+`build approve <id> <volume>`, `build cancel <id>`, `build status <id>` e
+`build undo <id>` implementam a construção controlada da Fase C. Não há limite
+fixo de volume para construir, mas a leitura de schematics permanece limitada
+a 1.000.000 posições. A proposta exibe volume total e quantidade de mudanças;
+a aprovação exige que um operador no chat repita exatamente o volume exibido.
+Aprovação, cancelamento e undo não são ferramentas MCP. A configuração
+server-side `allowSchematicBuild` é `false` por padrão. O executor revalida
+estados e proteções, usa apenas chunks carregados, distribui escrita e undo em
+ticks e persiste o diário necessário para desfazer sem sobrescrever estados
+alterados. Sem claims conhecidos, a construção é recusada por padrão; permitir
+sem claims exige configuração explícita e gera aviso. A HUD cliente usa o
+mesmo planejador e transformação, mostra o hash completo e envia somente uma
+solicitação `build propose`; a
 aprovação continua dentro do jogo. As ferramentas MCP específicas de schematic
 incluem as consultas de catálogo, busca, info, materiais, proposta e status.
 `allowSchematicBuild` permanece `false` por padrão. Nenhuma ferramenta MCP

@@ -46,19 +46,22 @@ blocos de teste só foram alterados no mundo efêmero do GameTest Server.
 
 O futuro construtor deve consumir o documento Sponge v2/v3 do catálogo Java e
 resolver cada estado não-ar através do registro ativo do servidor. Deve recusar
-o plano inteiro se houver ID de bloco desconhecido, estado/propriedade
-inválido, líquido, block entity ou outro alvo sem representação de colocação
-suportada. Cada entrada recusada deve aparecer como **Needs attention**, com
-coordenada local, estado/ID e motivo; nenhum plano parcial pode ser aprovado.
-Esses diagnósticos não autorizam colocar os blocos listados.
+um destino em conflito, mas registra conteúdo sem representação de colocação
+como **Needs attention**, com coordenada local, estado/ID e motivo. Esses
+blocos são omitidos da lista de mudanças e nunca são escritos. Um operador
+pode propor e aprovar as mudanças suportadas mesmo com esses avisos; a saída
+mostra o total de mudanças e os diagnósticos antes de exigir a confirmação do
+volume completo. Planos com conflitos ou sem mudanças suportadas não podem ser
+propostos.
 
 Somente blocos não-ar suportados são candidatos ao construtor inicial. Ar na
 schematic representa vazio, não uma instrução para limpar blocos existentes.
 A política padrão é `air_only`: qualquer destino não-ar é conflito e fica
 intocado. `--replace` seleciona explicitamente `replace_non_air`; a prévia
 agrega os tipos e quantidades que serão destruídos e lista posições até o
-limite diagnóstico, indicando qualquer truncamento. A prévia tem limite rígido
-de volume de 4096 blocos.
+limite diagnóstico, indicando qualquer truncamento. Não há limite fixo de
+volume para planejamento ou construção. A leitura do arquivo continua limitada
+a 1.000.000 de posições para proteger o parser contra entrada não confiável.
 
 ## Plano e operação com aprovação
 
@@ -75,18 +78,21 @@ explícita. O hash v1 é SHA-256 de uma serialização canônica versionada com:
 
 `/minecraftaibridge build propose <arquivo> <x> <y> <z> <rotação> <espelho>`
 usa o mesmo `--replace` explícito do plano e cria uma proposta imutável. O
-servidor retorna ID e hash completo; `build approve <id>` só aceita um jogador
-operador dentro do jogo, grava a aprovação ligada ao hash e expira após 6000
-ticks (5 minutos). `build cancel <id>`, `build status <id>` e `build undo <id>`
-completam os comandos. Aprovação, cancelamento e undo não são chamadas MCP.
+servidor informa o volume total da schematic, a quantidade de mudanças reais,
+ID e hash completo. A proposta só pode ser aprovada no chat do jogo por um
+operador que informe novamente o volume exibido:
+`/minecraftaibridge build approve <id> <volume>`. Volume ausente ou diferente
+não aprova nem escreve blocos. A proposta expira após 6000 ticks (5 minutos).
+`build cancel <id>`, `build status <id>` e `build undo <id>` completam os
+comandos. Aprovação, cancelamento e undo não são chamadas MCP.
 
 A configuração server-side `allowSchematicBuild` é `false` por padrão. O
-limite configurável `maxSchematicBuildVolume` inicia em 4096; `schematicBuildBlocksPerTick`
-inicia em 16 e aceita até 128. O histórico persistente aceita até 50 operações
-e recusa novas propostas quando cheio, sem apagar diários antigos. Sem provider
-de claims, `allowSchematicBuildWithoutClaims` também é `false`; ativá-lo
-explicitamente permite prosseguir com aviso no log. Nenhum provider de claims
-está registrado ou validado neste projeto.
+`schematicBuildBlocksPerTick` inicia em 16 e aceita até 128; a construção e o
+undo permanecem limitados por tick. O histórico persistente aceita até 50
+operações e recusa novas propostas quando cheio, sem apagar diários antigos.
+Sem provider de claims, `allowSchematicBuildWithoutClaims` também é `false`;
+ativá-lo explicitamente permite prosseguir com aviso no log. Nenhum provider de
+claims está registrado ou validado neste projeto.
 
 Antes da aprovação, antes da primeira escrita e a cada fatia, o servidor
 revalida os estados de todos os destinos, dimensões, chunks carregados, borda,

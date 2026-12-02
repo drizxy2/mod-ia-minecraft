@@ -439,8 +439,13 @@ Uma resposta bem-sucedida inclui ID, hash SHA-256, estado `PROPOSED` e resumo
 do plano. A configuração SERVER `allowSchematicBuild` permanece `false` por
 padrão; nesse caso, a resposta inclui o resumo e `error:
 "schematic_build_disabled"` sem criar uma proposta. Se ativada, a chamada MCP
-apenas cria uma proposta pendente: ela não escreve blocos. Um operador precisa
-revisar e aprovar dentro do jogo usando o ID; aprovação, cancelamento e undo
+apenas cria uma proposta pendente: ela não escreve blocos. O plano inclui o
+volume total, sem limite fixo de volume de construção, e os detalhes limitados
+do plano. Entradas `Needs attention` são omitidas das mudanças e informadas;
+conflitos continuam bloqueando a proposta. Um operador precisa revisar a
+proposta e confirmar o volume no chat
+do jogo com `/minecraftaibridge build approve <id> <volume>`; a omissão ou
+divergência do número não aprova a operação. Aprovação, cancelamento e undo
 nunca são operações MCP.
 
 `get_schematic_build_status` envia `operation: "status"` e o ID de 10
@@ -449,8 +454,8 @@ expiração e detalhe limitado. Essa consulta é somente leitura. Os estados
 incluem `PROPOSED`, `EXPIRED`, `CANCELLED`, `RUNNING`, `PARTIAL`, `COMPLETE`,
 `FAILED`, `INTERRUPTED`, `UNDOING`, `UNDONE`, `UNDO_PARTIAL` e `UNDO_FAILED`.
 Erros incluem `schematic_build_disabled`, `plan_not_ready`,
-`volume_exceeds_configured_limit`, `dimension_not_found`, `build_not_found`,
-`schematic_worker_busy` e `response_too_large`.
+`dimension_not_found`, `build_not_found`, `schematic_worker_busy` e
+`response_too_large`.
 
 ## Quebra direta de bloco
 

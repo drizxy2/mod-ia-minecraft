@@ -1,6 +1,7 @@
 package com.minecraftaibridge.schematics;
 
 import com.minecraftaibridge.MinecraftAIBridge;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,95 @@ public final class SchematicBuildServiceGameTests {
                 "Canceling a proposal must not modify the destination.");
         helper.assertTrue(service.status(id).orElseThrow().state().equals("CANCELLED"),
                 "The canceled proposal must remain visible in status.");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void japaneseTreeSizedProposalWaitsForExplicitVolumeConfirmation(GameTestHelper helper) {
+        ServerPlayer operator = operator(helper);
+        BlockPos origin = targetOrigin(helper);
+        SchematicBuildPlan plan = createJapaneseTreePlan(helper, origin);
+        SchematicBuildService service = service(helper, 4);
+
+        SchematicBuildService.Result proposed = service.propose(plan);
+        String id = proposalId(proposed.message());
+        service.tick();
+
+        helper.assertTrue(proposed.success()
+                        && proposed.message().contains("volume=182400")
+                        && proposed.message().contains("changes=1")
+                        && proposed.message().contains("confirm_volume=182400"),
+                "The JapaneseTree-sized proposal must show its volume and exact confirmation count.");
+        helper.assertTrue(plan.needsAttentionCount() == 26 && plan.proposalReady(),
+                "Unsupported block entities must be reported while supported changes remain proposable.");
+        helper.assertTrue(service.status(id).orElseThrow().state().equals("PROPOSED")
+                        && helper.getLevel().getBlockState(origin).isAir(),
+                "Without matching chat confirmation, a large proposal must remain pending and write nothing.");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void rejectsWrongVolumeConfirmationWithoutWriting(GameTestHelper helper) {
+        ServerPlayer operator = operator(helper);
+        BlockPos origin = targetOrigin(helper);
+        SchematicBuildPlan plan = createJapaneseTreePlan(helper, origin);
+        SchematicBuildService service = service(helper, 4);
+        SchematicBuildService.Result proposed = service.propose(plan);
+        String id = proposalId(proposed.message());
+
+        SchematicBuildService.Result confirmation = service.approve(operator, id, 182399);
+
+        helper.assertTrue(!confirmation.success()
+                        && confirmation.message().contains("confirmation_count_mismatch"),
+                "A different count must not approve the proposal.");
+        helper.assertTrue(service.status(id).orElseThrow().state().equals("PROPOSED")
+                        && helper.getLevel().getBlockState(origin).isAir(),
+                "A mismatched confirmation must leave the proposal pending without writing.");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void matchingExplicitVolumeConfirmationStartsTheBuild(GameTestHelper helper) {
+        ServerPlayer operator = operator(helper);
+        BlockPos origin = targetOrigin(helper);
+        SchematicBuildPlan plan = createJapaneseTreePlan(helper, origin);
+        SchematicBuildService service = service(helper, 4);
+        SchematicBuildService.Result proposed = service.propose(plan);
+        String id = proposalId(proposed.message());
+
+        SchematicBuildService.Result approved = service.approve(operator, id, 182400);
+        service.tick();
+
+        helper.assertTrue(approved.success(), "The displayed volume should explicitly approve the proposal.");
+        helper.assertTrue(service.status(id).orElseThrow().state().equals("COMPLETE")
+                        && helper.getLevel().getBlockState(origin).is(Blocks.STONE),
+                "A matching explicit confirmation should start the server-thread build.");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void undoesBuildLargerThanPreviousVolumeLimit(GameTestHelper helper) {
+        ServerPlayer operator = operator(helper);
+        BlockPos origin = helper.absolutePos(new BlockPos(0, 8, 0));
+        SchematicBuildPlan plan = createLargePlan(helper, origin, 4097);
+        SchematicBuildService service = service(helper, 128);
+        String id = approve(service, operator, plan, plan.volume());
+
+        for (int tick = 0; tick < 100 && !service.status(id).orElseThrow().state().equals("COMPLETE"); tick++) {
+            service.tick();
+        }
+        SchematicBuildService.Result undo = service.undo(operator, id);
+        for (int tick = 0; tick < 100 && !service.status(id).orElseThrow().state().startsWith("UNDONE"); tick++) {
+            service.tick();
+        }
+
+        SchematicBuildService.Status status = service.status(id).orElseThrow();
+        helper.assertTrue(undo.success(), "A large completed build should be eligible for undo.");
+        helper.assertTrue(status.state().equals("UNDONE") && status.undoRestored() == 4097,
+                "Undo should restore every block in a build above the former 4,096 volume limit.");
+        helper.assertTrue(helper.getLevel().getBlockState(origin).isAir()
+                        && helper.getLevel().getBlockState(origin.offset(0, 16, 0)).isAir(),
+                "Undo should restore blocks from both ends of a multi-layer build.");
         helper.succeed();
     }
 
@@ -145,10 +235,10 @@ public final class SchematicBuildServiceGameTests {
     private static SchematicBuildService service(GameTestHelper helper, int blocksPerTick) {
         MinecraftServer server = helper.getLevel().getServer();
         Supplier<SchematicBuildService.Settings> settings =
-                () -> new SchematicBuildService.Settings(true, 4096, blocksPerTick, false);
+                () -> new SchematicBuildService.Settings(true, blocksPerTick, false);
         SchematicBuildProtection protection = (player, level, position, allowWithoutClaims) ->
                 SchematicBuildProtection.Result.allow();
-        return new SchematicBuildService(server, settings, protection, SchematicBuildJournal.get(server));
+        return new SchematicBuildService(server, settings, protection, new SchematicBuildJournal());
     }
 
     private static ServerPlayer operator(GameTestHelper helper) {
@@ -162,12 +252,21 @@ public final class SchematicBuildServiceGameTests {
             ServerPlayer operator,
             SchematicBuildPlan plan
     ) {
+        return approve(service, operator, plan, plan.volume());
+    }
+
+    private static String approve(
+            SchematicBuildService service,
+            ServerPlayer operator,
+            SchematicBuildPlan plan,
+            int confirmedVolume
+    ) {
         SchematicBuildService.Result proposed = service.propose(plan);
         if (!proposed.success()) {
             throw new IllegalStateException("Test proposal failed: " + proposed.message());
         }
         String id = proposalId(proposed.message());
-        SchematicBuildService.Result approved = service.approve(operator, id);
+        SchematicBuildService.Result approved = service.approve(operator, id, confirmedVolume);
         if (!approved.success()) {
             throw new IllegalStateException("Test approval failed: " + approved.message());
         }
@@ -197,6 +296,81 @@ public final class SchematicBuildServiceGameTests {
                 null,
                 Map.of("minecraft:stone", width),
                 "a".repeat(64)
+        );
+        return SchematicBuildPlanner.create(
+                document,
+                blocks,
+                SchematicBuildPlanner.worldView(helper.getLevel()),
+                new SchematicTransform.Position(origin.getX(), origin.getY(), origin.getZ()),
+                SchematicTransform.Rotation.NONE,
+                SchematicTransform.Mirror.NONE,
+                false
+        );
+    }
+
+    private static SchematicBuildPlan createJapaneseTreePlan(GameTestHelper helper, BlockPos origin) {
+        int[] paletteIndices = new int[80 * 60 * 38];
+        Arrays.fill(paletteIndices, 1);
+        Arrays.fill(paletteIndices, 0, 27, 0);
+        BitSet blockEntities = new BitSet();
+        blockEntities.set(1, 27);
+        return createPlan(helper, origin, "JapaneseTreeNP60.schem", 80, 60, 38, paletteIndices, blockEntities,
+                List.of(
+                        new SchematicDocument.PaletteEntry("minecraft:stone", Map.of()),
+                        new SchematicDocument.PaletteEntry("minecraft:air", Map.of())
+                ));
+    }
+
+    private static SchematicBuildPlan createLargePlan(GameTestHelper helper, BlockPos origin, int blockCount) {
+        int volume = 16 * 17 * 16;
+        int[] paletteIndices = new int[volume];
+        Arrays.fill(paletteIndices, 1);
+        Arrays.fill(paletteIndices, 0, blockCount, 0);
+        return createPlan(helper, origin, "large-build-service-test.schem",
+                16, 17, 16, paletteIndices, new BitSet(),
+                List.of(
+                        new SchematicDocument.PaletteEntry("minecraft:stone", Map.of()),
+                        new SchematicDocument.PaletteEntry("minecraft:air", Map.of())
+                ));
+    }
+
+    private static SchematicBuildPlan createPlan(
+            GameTestHelper helper,
+            BlockPos origin,
+            String fileName,
+            int width,
+            int height,
+            int length,
+            int[] paletteIndices,
+            BitSet blockEntities,
+            List<SchematicDocument.PaletteEntry> palette
+    ) {
+        Registry<Block> blocks = helper.getLevel().registryAccess().registryOrThrow(Registries.BLOCK);
+        int[] paletteCounts = new int[palette.size()];
+        int stoneCount = 0;
+        for (int paletteIndex : paletteIndices) {
+            paletteCounts[paletteIndex]++;
+            if (paletteIndex == 0) {
+                stoneCount++;
+            }
+        }
+        SchematicDocument document = new SchematicDocument(
+                fileName,
+                3,
+                3955,
+                new SchematicDocument.Dimensions(width, height, length),
+                palette,
+                paletteIndices,
+                paletteCounts,
+                blockEntities,
+                blockEntities.cardinality(),
+                0,
+                0,
+                stoneCount,
+                "large-build-service-test",
+                null,
+                Map.of("minecraft:stone", stoneCount),
+                "b".repeat(64)
         );
         return SchematicBuildPlanner.create(
                 document,
